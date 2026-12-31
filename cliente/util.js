@@ -1,13 +1,13 @@
 import {
   Baseline, Bell, Bold, Calendar, CalendarHeart, ChevronLeft, ChevronRight, Code, Copy, Delete, Folder, Info, Keyboard, LockKeyhole, ShieldCheck, SlidersHorizontal, Columns3, createElement, Ellipsis, Eraser, FileCode, Focus,
   Heading1, Heading2, Heading3, Highlighter, Image, Italic, Link, List, ListChecks, ListOrdered, Menu, Minus, Notebook, NotebookText, Palette,
-  Pilcrow, Plus, Quote, Redo2, Rows3, Search, Settings, SquareCode, SquarePen, Star, Strikethrough, Subscript, Superscript, Table, TableColumnsSplit, TableRowsSplit, Tag, Trash2,
+  Pilcrow, Plus, Quote, Redo2, Rows3, Search, Settings, SquareCode, SquarePen, Star, Strikethrough, Subscript, Superscript, Table, TableColumnsSplit, TableRowsSplit, Tag, Trash2, ScanSearch, FolderInput,
   Underline, Undo2, X,
 } from 'lucide';
 import { t } from './i18n.js';
 
 const ICONOS = {
-  copiar: Copy, candado: LockKeyhole, borrarNumero: Delete, carpeta: Folder, general: SlidersHorizontal, apariencia: Palette, seguridad: ShieldCheck, atajos: Keyboard, acerca: Info,
+  analizar: ScanSearch, mover: FolderInput, copiar: Copy, candado: LockKeyhole, borrarNumero: Delete, carpeta: Folder, general: SlidersHorizontal, apariencia: Palette, seguridad: ShieldCheck, atajos: Keyboard, acerca: Info,
   color: Baseline, campana: Bell, negrita: Bold, calendario: Calendar, diario: CalendarHeart, volver: ChevronLeft, siguiente: ChevronRight, codigo: Code,
   columnaMas: Columns3, mas: Ellipsis, limpiar: Eraser, markdown: FileCode, concentrar: Focus, titulo1: Heading1, titulo2: Heading2, titulo3: Heading3,
   resaltar: Highlighter, imagen: Image, cursiva: Italic, enlace: Link, vinetas: List, tareas: ListChecks, numeros: ListOrdered, menu: Menu,

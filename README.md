@@ -11,6 +11,7 @@ A desktop notes app for Windows and macOS. Every note is a plain Markdown file i
 - **Rich editor**: headings, text sizes, colors, highlights, checklists, tables, images, attachments and code blocks with syntax colors. Type `/` to insert.
 - **Notebooks, tags and shortcuts**: create, rename, move, drag and delete. Deleted notes go to a trash you can restore from.
 - **Search and command palette**: finds text in every note, with or without accents. Open it with `Ctrl+K` or `⌘K`.
+- **Notebook analyzer**: totals, most and least, notes per year and tidying suggestions such as duplicates, misplaced notes and similar tags. It runs on your computer.
 - **Calendar, daily note and reminders**: see what you wrote each day and get notified when a note is due.
 - **11 themes**, animations you can turn off, and a focus mode.
 - **Keyboard shortcuts** you can change in Settings.

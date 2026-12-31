@@ -1,4 +1,5 @@
 import { abrirAjustes, accionDe, ajustes, ATAJOS, atajo, cambiar, cargarAjustes, cuandoCambie, temaSiguiente, verAtajo } from './ajustes.js';
+import { pintarAnalisis, prepararAnalisis } from './analisis.js';
 import { bloqueada, bloquear, desbloquear, mirarPin, pin, vigilar } from './bloqueo.js';
 import { animarBuho, crearBuho } from './buho.js';
 import { abrirEditor, cambiarId, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
@@ -43,6 +44,7 @@ async function refrescar({ animar = false } = {}) {
 }
 
 function ir(vista) {
+  if (vista.tipo === 'analisis') pintarAnalisis();
   estado.vista = vista;
   $('buscar').value = '';
   document.body.classList.remove('menu-abierto');
@@ -252,10 +254,13 @@ async function cerrarNota() {
 
 function mostrarZona() {
   const calendario = !estado.nota && estado.vista.tipo === 'calendario';
-  document.body.classList.toggle('con-nota', Boolean(estado.nota) || calendario);
+  const analisis = !estado.nota && estado.vista.tipo === 'analisis';
+  document.body.classList.toggle('con-nota', Boolean(estado.nota) || calendario || analisis);
+  $('analisis').hidden = !analisis;
+  $('analizar').setAttribute('aria-current', estado.vista.tipo === 'analisis' ? 'page' : 'false');
   $('nota').hidden = !estado.nota;
   $('calendario').hidden = !calendario;
-  $('vacio').hidden = Boolean(estado.nota) || calendario;
+  $('vacio').hidden = Boolean(estado.nota) || calendario || analisis;
   if (!estado.nota) document.body.classList.remove('concentrado');
 }
 
@@ -459,7 +464,7 @@ function pintarCalendario() {
 /* ---------- Paleta ---------- */
 
 const ACCIONES = {
-  paleta: () => abrirPaleta(), nueva: () => nuevaNota(), diario: () => abrirDiario(), calendario: () => irA({ tipo: 'calendario' }),
+  paleta: () => abrirPaleta(), nueva: () => nuevaNota(), diario: () => abrirDiario(), calendario: () => irA({ tipo: 'calendario' }), analizar: () => irA({ tipo: 'analisis' }),
   buscar: () => { document.body.classList.remove('concentrado', 'sin-lateral'); $('buscar').focus(); $('buscar').select(); },
   guardar: () => guardar(), acceso: alternarAcceso, concentrar: () => estado.nota && document.body.classList.toggle('concentrado'),
   lateral: () => (matchMedia('(max-width: 960px)').matches ? document.body.classList.toggle('menu-abierto') : document.body.classList.toggle('sin-lateral')),
@@ -489,7 +494,7 @@ const buscarPaleta = intentar(async () => {
   const acciones = Object.entries(ATAJOS).filter(([a, [, clave]]) => a !== 'paleta' && normalizar(t(clave)).includes(normalizar(q)));
   const opcion = (hacer, ...hijos) => el('button', { type: 'button', role: 'option', tabIndex: -1, onclick: () => { $('paleta').close(); hacer(); } }, ...hijos);
   const filasNotas = notas.slice(0, q ? 20 : 6).map((n) => opcion(() => abrir(n.id), icono('todas'), el('span', {}, el('strong', {}, ...resaltar(n.titulo, q)), el('small', {}, ...(q && !n.privada ? resaltar(n.extracto, q) : [n.libreta])))));
-  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', acceso: 'estrella', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown', bloquear: 'candado' }[a] ?? 'siguiente'),
+  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', analizar: 'analizar', acceso: 'estrella', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown', bloquear: 'candado' }[a] ?? 'siguiente'),
     el('span', {}, ...resaltar(t(clave), q)), el('kbd', { textContent: verAtajo(atajo(a)) })));
   paleta.filas = [...filasNotas, ...filasAcciones];
   paleta.indice = 0;
@@ -590,9 +595,12 @@ cuandoCambie((clave) => {
   pintarNav();
   pintarLista(false);
   if (estado.vista.tipo === 'calendario') pintarCalendario();
+  if (estado.vista.tipo === 'analisis') pintarAnalisis();
 });
 
+prepararAnalisis({ crearBuho, abrir, irA, refrescar });
 $('nueva').onclick = nuevaNota;
+$('analizar').onclick = ACCIONES.analizar;
 for (const b of document.querySelectorAll('[data-accion]')) b.onclick = () => ACCIONES[b.dataset.accion]();
 $('abrir-temas').onclick = () => abrirAjustes('apariencia');
 $('bloquear').onclick = intentar(bloquear);

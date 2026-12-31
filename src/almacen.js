@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { analizar } from './analizar.js';
 
 export class ErrorPluma extends Error {
   constructor(estado, mensaje) {
@@ -145,6 +146,7 @@ export function crearAlmacen(carpeta) {
       .replace(/^\s*(?:[-*+]|\d+\.) (?:\[[ xX]\] )?/gm, '')
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, '$1')
       .replace(/<[^>]+>/g, '')
       .replace(/[\\*`#>|]/g, '')
       .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '')
@@ -178,6 +180,16 @@ export function crearAlmacen(carpeta) {
       return Promise.all(archivos.map((e) => cargar(libreta, e.name)));
     }));
     return grupos.flat();
+  }
+
+  async function analisis() {
+    const nombres = await libretas();
+    const pesos = await Promise.all(nombres.map(async (l) => {
+      const archivos = await fs.readdir(path.join(raiz, l, 'adjuntos'), { withFileTypes: true, recursive: true }).catch(() => []);
+      return Promise.all(archivos.filter((a) => a.isFile()).map((a) => fs.stat(path.join(a.parentPath ?? a.path, a.name)).then((x) => x.size, () => 0)));
+    }));
+    const tamanos = pesos.flat();
+    return analizar(await todas(), nombres, { cantidad: tamanos.length, bytes: tamanos.reduce((s, x) => s + x, 0) });
   }
 
   function extracto(nota, palabra) {
@@ -500,6 +512,6 @@ export function crearAlmacen(carpeta) {
 
   return {
     leerAjustes, guardarAjustes, raiz, listar, leer, guardar, crear, cambiar, borrar, resolver, adjuntar,
-    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar,
+    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar, analisis,
   };
 }

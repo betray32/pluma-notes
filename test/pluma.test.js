@@ -233,3 +233,40 @@ test('los títulos quedan en una línea y siempre dan un nombre de archivo', asy
   assert.equal((await a.crear({ libreta: 'A', titulo: 'uno\ndos', cuerpo: 'z' })).cuerpo, '# uno dos\n\nz');
   assert.equal((await a.crear({ libreta: 'A', titulo: '???' })).id, 'A/Nota.md');
 });
+
+/* ---------- Analizador ---------- */
+
+test('el analizador cuenta, compara y sugiere sin mostrar contenido', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  const java = (n) => `spring servidor clase metodo compilar maven dependencia interfaz paquete hilo ${n}`;
+  const cocina = (n) => `harina horno levadura masa azucar mantequilla receta batir hornear molde ${n}`;
+  for (let i = 0; i < 4; i++) await a.crear({ libreta: 'Java', titulo: `J${i}`, cuerpo: java(`uno${i} dos${i}`), etiquetas: ['código'] });
+  for (let i = 0; i < 4; i++) await a.crear({ libreta: 'Cocina', titulo: `C${i}`, cuerpo: cocina(`uno${i} dos${i}`), etiquetas: ['receta'] });
+  await a.crear({ libreta: 'Java', titulo: 'Pan', cuerpo: cocina('perdida'), etiquetas: ['recetas'] });
+  await a.crear({ libreta: 'Tortas', titulo: 'Torta', cuerpo: cocina('torta') });
+  for (const l of ['Java', 'Varias']) await a.crear({ libreta: l, titulo: 'Igual', cuerpo: 'Este texto está repetido en dos libretas distintas' });
+  await a.crear({ libreta: 'Varias', titulo: 'Nada' });
+  await a.crear({ libreta: 'Varias', titulo: 'Solo enlace', cuerpo: '<https://ejemplo.test/ruta>' });
+  await a.crear({ libreta: 'Varias', titulo: 'Banco', cuerpo: '**Clave:** secreto-9876' });
+  await a.crearLibreta('Sin notas');
+  await a.adjuntar('Java/J0.md', 'x.txt', '12345');
+  const r = await a.analisis();
+  const de = (tipo) => r.sugerencias.filter((s) => s.tipo === tipo);
+  assert.deepEqual([r.totales.notas, r.totales.libretas, r.totales.adjuntos, r.totales.bytes], [15, 5, 1, 5]);
+  assert.equal(r.libretas.reduce((s, l) => s + l.notas, 0), 15);
+  assert.equal(r.destacados.mayor.nombre, 'Java');
+  assert.deepEqual([r.destacados.menor.nombre, r.destacados.menor.iguales], ['Tortas', 1]);
+  assert.deepEqual(de('mover').map((s) => [s.notas[0].id, s.a]), [['Java/Pan.md', 'Cocina']]);
+  assert.deepEqual(de('unir').map((s) => [s.de, s.a]), [['Tortas', 'Cocina']]);
+  assert.deepEqual(de('repetida').map((s) => s.notas.length), [2]);
+  assert.deepEqual(de('vacia').map((s) => s.notas[0].titulo), ['Nada']);
+  assert.deepEqual(de('privada').map((s) => s.notas[0].titulo), ['Banco']);
+  assert.deepEqual(de('etiquetas').map((s) => [s.a, s.otras]), [['receta', ['recetas']]]);
+  assert.deepEqual(de('libretaVacia').map((s) => s.de), ['Sin notas']);
+  assert.doesNotMatch(JSON.stringify(r), /secreto-9876|levadura/);
+  assert.equal((await a.listar({ q: 'enlace' })).notas[0].extracto, 'https://ejemplo.test/ruta');
+
+  const vacio = crearAlmacen(await fs.mkdtemp(path.join(raiz, '.vacio-')));
+  const nada = await vacio.analisis();
+  assert.deepEqual([nada.totales.notas, nada.sugerencias.length, nada.destacados.mayor, nada.tendencia.tramos.length], [0, 0, null, 0]);
+});

@@ -1,4 +1,19 @@
 const es = {
+  analisis: 'Analizador', analizador: 'Analizador', analizarLibretas: 'Analizar libretas', analizarAhora: 'Analizar ahora', analizarOtra: 'Analizar de nuevo', analizadoA: 'Analizado a las {0}',
+  analisisPregunta: '¿Cómo están tus libretas?', analisisTexto: 'Pluma cuenta tus notas, mira cómo se reparten y te propone cómo ordenarlas.', analisisPrivado: 'Se calcula en este equipo. Nada cambia hasta que tú lo decidas.',
+  analizando: 'Analizando…', analisisPaso1: 'Contando notas y palabras', analisisPaso2: 'Comparando contenidos', analisisPaso3: 'Buscando mejoras',
+  cifraPalabras: 'Palabras', cifraAdjuntos: 'Adjuntos', cifraPendientes: 'Tareas pendientes',
+  ordenAlto: 'Todo muy ordenado', ordenMedio: 'Bastante ordenado', ordenBajo: 'Hay cosas por ordenar', ordenDetalle: '{0}% de tus notas no tiene nada que ordenar', verSugerencias: 'Ver {0} sugerencias', verSugerencia: 'Ver 1 sugerencia',
+  masYMenos: 'Lo más y lo menos', loMas: 'Más notas', loMenos: 'Menos notas', masOlvidada: 'Más olvidada', masLarga: 'Nota más larga', masUsada: 'Etiqueta más usada',
+  igualQue: '{0}, igual que otras {1}', ultimoCambio: 'Último cambio: {0}', notasSinEtiqueta: 'Sin etiquetas: {0}', notasAntiguas: 'Sin cambios en 3 años o más: {0}',
+  reparto: 'Reparto por libreta', medirPor: 'Medir por', notasPorAnio: 'Notas creadas por año', notasPorMes: 'Notas creadas por mes',
+  sugerencias: 'Sugerencias de orden', ignorar: 'Ocultar sugerencia', verOcultas: 'Mostrar ocultas ({0})', verMas: 'Ver {0} más', verMenos: 'Ver menos', todoEnOrden: 'No hay nada que ordenar. Buen trabajo.',
+  s_privada: 'Posibles contraseñas a la vista', d_privada: 'Su texto aparece en la lista de notas. Una etiqueta lo oculta ahí.', s_repetida: 'Notas repetidas', d_repetida: 'Tienen el mismo contenido o casi el mismo. Ábrelas y deja la que prefieras.',
+  s_mover: 'Notas que calzan mejor en otra libreta', d_mover: 'Sus palabras se parecen más a las de esa libreta que a las de la suya.', s_unir: 'Libretas muy pequeñas', d_unir: 'Tienen una o dos notas y se parecen a otra libreta.',
+  s_vacia: 'Notas vacías', d_vacia: 'Solo tienen título.', s_etiquetas: 'Etiquetas casi iguales', d_etiquetas: 'Usar una sola ayuda a encontrar todo junto.',
+  s_dividir: 'Una libreta muy grande', d_dividir: 'Reúne más del 30% de tus notas. Dividirla puede ayudarte a encontrarlas.', s_libretaVacia: 'Libretas vacías', d_libretaVacia: 'No tienen ninguna nota.',
+  ocultarVista: 'Ocultar en la lista', vistaOculta: 'La lista ya no muestra su contenido', etiquetaClaves: 'claves', moverA: 'Mover a {0}', unirCon: 'Unir con {0}', unirPregunta: '¿Mover las notas de «{0}» a «{1}»?', unidas: 'Notas movidas a {0}',
+  unificarEn: 'Usar «{0}»', unificadas: 'Etiquetas unidas en «{0}»', dividirPor: '{0}. Temas posibles: {1}',
   notaYaNo: 'Esta nota se borró o se movió desde otro lugar', notaRecuperada: 'La nota se había borrado. Pluma la guardó de nuevo con tus cambios.',
   continuar: 'Continuar', borrarNumero: 'Borrar el último número', pinTitulo: 'Hola de nuevo',
   pinTexto: 'Escribe tu PIN para abrir tus notas', pinOlvidado: '¿Olvidaste el PIN?', pinOlvidadoTexto: 'Tus notas siguen en su carpeta. El README de Pluma explica cómo restablecer el PIN.',
@@ -54,6 +69,21 @@ const es = {
   cReceta: '## Ingredientes\n\n| Ingrediente | Cantidad |\n| --- | --- |\n|  |  |\n\n## Preparación\n\n1. \n', cDiario: '## Hoy\n\n- [ ] \n\n## Notas\n\n',
 };
 const en = {
+  analisis: 'Analyzer', analizador: 'Analyzer', analizarLibretas: 'Analyze notebooks', analizarAhora: 'Run analysis', analizarOtra: 'Run again', analizadoA: 'Analyzed at {0}',
+  analisisPregunta: 'How are your notebooks doing?', analisisTexto: 'Pluma counts your notes, shows how they are spread out and suggests ways to tidy them.', analisisPrivado: 'It runs on this computer. Nothing changes until you say so.',
+  analizando: 'Analyzing…', analisisPaso1: 'Counting notes and words', analisisPaso2: 'Comparing contents', analisisPaso3: 'Looking for improvements',
+  cifraPalabras: 'Words', cifraAdjuntos: 'Attachments', cifraPendientes: 'Open to-dos',
+  ordenAlto: 'Very tidy', ordenMedio: 'Mostly tidy', ordenBajo: 'Some tidying to do', ordenDetalle: '{0}% of your notes need no tidying', verSugerencias: 'See {0} suggestions', verSugerencia: 'See 1 suggestion',
+  masYMenos: 'Most and least', loMas: 'Most notes', loMenos: 'Fewest notes', masOlvidada: 'Most forgotten', masLarga: 'Longest note', masUsada: 'Most used tag',
+  igualQue: '{0}, same as {1} more', ultimoCambio: 'Last change: {0}', notasSinEtiqueta: 'Untagged: {0}', notasAntiguas: 'Unchanged for 3 years or more: {0}',
+  reparto: 'Notebook breakdown', medirPor: 'Measure by', notasPorAnio: 'Notes created per year', notasPorMes: 'Notes created per month',
+  sugerencias: 'Tidying suggestions', ignorar: 'Hide suggestion', verOcultas: 'Show hidden ({0})', verMas: 'Show {0} more', verMenos: 'Show less', todoEnOrden: 'Nothing to tidy. Nice work.',
+  s_privada: 'Possible passwords in plain sight', d_privada: 'Their text shows in the notes list. A tag hides it there.', s_repetida: 'Duplicate notes', d_repetida: 'They have the same or nearly the same content. Open them and keep the one you prefer.',
+  s_mover: 'Notes that fit better elsewhere', d_mover: 'Their words are closer to that notebook than to their own.', s_unir: 'Very small notebooks', d_unir: 'They hold one or two notes and resemble another notebook.',
+  s_vacia: 'Empty notes', d_vacia: 'They only have a title.', s_etiquetas: 'Nearly identical tags', d_etiquetas: 'Using just one helps you find everything together.',
+  s_dividir: 'One very large notebook', d_dividir: 'It holds over 30% of your notes. Splitting it can make them easier to find.', s_libretaVacia: 'Empty notebooks', d_libretaVacia: 'They have no notes.',
+  ocultarVista: 'Hide in list', vistaOculta: 'The list no longer shows its content', etiquetaClaves: 'passwords', moverA: 'Move to {0}', unirCon: 'Merge into {0}', unirPregunta: 'Move the notes in “{0}” to “{1}”?', unidas: 'Notes moved to {0}',
+  unificarEn: 'Use “{0}”', unificadas: 'Tags merged into “{0}”', dividirPor: '{0}. Possible topics: {1}',
   notaYaNo: 'This note was deleted or moved from somewhere else', notaRecuperada: 'The note had been deleted. Pluma saved it again with your changes.',
   continuar: 'Continue', borrarNumero: 'Delete last digit', pinTitulo: 'Welcome back',
   pinTexto: 'Enter your PIN to open your notes', pinOlvidado: 'Forgot your PIN?', pinOlvidadoTexto: 'Your notes are still in their folder. Pluma’s README explains how to reset the PIN.',
@@ -133,6 +163,8 @@ export function traducir(nuevo) {
     for (const e of document.querySelectorAll(selector)) poner(e, t(e.dataset[atributo]));
   }
 }
+export const numero = (n) => new Intl.NumberFormat(idioma, { useGrouping: 'always' }).format(n);
+export const tamano = (b) => (b < 1e6 ? `${numero(Math.max(1, Math.round(b / 1e3)))} KB` : `${new Intl.NumberFormat(idioma, { maximumFractionDigits: 1 }).format(b / 1e6)} MB`);
 export const fechaLarga = (d) => new Intl.DateTimeFormat(idioma, { dateStyle: 'full' }).format(d);
 export const fechaMedia = (d) => new Intl.DateTimeFormat(idioma, { dateStyle: 'medium' }).format(d);
 export const fechaMes = (d) => new Intl.DateTimeFormat(idioma, { month: 'long', year: 'numeric' }).format(d);

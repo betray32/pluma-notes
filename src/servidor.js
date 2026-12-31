@@ -101,6 +101,7 @@ export function crearServidor(carpeta, { sincronizador = null, rutaPin = path.jo
         etiqueta: url.searchParams.get('etiqueta') ?? '',
       }));
     }
+    if (operacion === 'GET /api/analisis') return json(await almacen.analisis());
     if (operacion === 'POST /api/notas') return json(await almacen.crear(await leerJson(req)), 201);
     if (operacion === 'GET /api/nota') return json(await almacen.leer(id));
     if (operacion === 'PUT /api/nota') return json(await almacen.guardar(id, await leerJson(req)));
