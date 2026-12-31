@@ -97,6 +97,21 @@ function pintarNav() {
   if (foco) [...$('navegacion').querySelectorAll('button')].find((b) => b.dataset.clave === foco)?.focus();
 }
 
+// Las tarjetas se dibujan por tandas al bajar: con miles de notas, todas a la vez trabarían la búsqueda.
+const TANDA = 150;
+function tarjetas(desde, hasta) {
+  const q = $('buscar').value.trim();
+  return estado.visibles.slice(desde, hasta).map((n, i) => (estado.vista.tipo === 'papelera' ? tarjetaBorrada(n, desde + i) : tarjeta(n, desde + i, q)));
+}
+function dibujarHasta(hasta) {
+  const hay = $('notas').children.length;
+  if (hay < Math.min(hasta, estado.visibles.length)) $('notas').append(...tarjetas(hay, hasta));
+}
+$('notas').addEventListener('scroll', () => {
+  const { scrollTop, clientHeight, scrollHeight, children } = $('notas');
+  if (scrollTop + clientHeight * 3 > scrollHeight) dibujarHasta(children.length + TANDA);
+}, { passive: true });
+
 function pintarLista(animar) {
   const { vista, visibles } = estado;
   const q = $('buscar').value.trim();
@@ -107,7 +122,9 @@ function pintarLista(animar) {
   $('resumen').textContent = visibles.length === 1 ? t('unaNota') : visibles.length ? t('nNotas', visibles.length) : q ? t('sinResultados', q) : t(vacio);
   const foco = $('notas').contains(document.activeElement) ? document.activeElement.dataset.id : null;
   $('notas').classList.toggle('entra', animar);
-  $('notas').replaceChildren(...visibles.map((n, i) => (vista.tipo === 'papelera' ? tarjetaBorrada(n, i) : tarjeta(n, i, q))));
+  const abierta = visibles.findIndex((n) => n.id === estado.nota?.id);
+  const hasta = Math.max(animar ? TANDA : $('notas').children.length, abierta + 20, TANDA);
+  $('notas').replaceChildren(...tarjetas(0, hasta));
   if (foco) [...$('notas').children].find((b) => b.dataset.id === foco)?.focus({ preventScroll: true });
 }
 
@@ -291,6 +308,7 @@ function mostrarNota(nota, { markdown = false } = {}) {
   void $('hoja').offsetWidth;
   $('hoja').classList.add('entra');
   history.replaceState(null, '', `#${encodeURIComponent(nota.id)}`);
+  dibujarHasta(estado.visibles.findIndex((n) => n.id === nota.id) + 20);
   for (const b of $('notas').children) {
     if (b.dataset.id === nota.id) {
       b.setAttribute('aria-current', 'true');
@@ -398,7 +416,7 @@ const nuevaNota = intentar(async () => {
   const r = await dialogo({
     titulo: t('nuevaNota'), boton: t('crear'), campos: [
       { id: 'titulo', texto: t('titulo') },
-      { id: 'libreta', texto: t('libreta'), valor: estado.vista.tipo === 'libreta' ? estado.vista.valor : estado.nota?.libreta ?? estado.libretas[0]?.nombre, lista: estado.libretas.map((l) => l.nombre) },
+      { id: 'libreta', texto: t('libreta'), valor: estado.vista.tipo === 'libreta' ? estado.vista.valor : estado.nota?.libreta ?? estado.libretas[0]?.nombre ?? t('primeraLibreta'), lista: estado.libretas.map((l) => l.nombre) },
       { id: 'plantilla', texto: t('plantilla'), opciones: PLANTILLAS.map((p) => [p, t(`p${p}`)]) },
     ],
   });

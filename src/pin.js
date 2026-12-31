@@ -4,7 +4,7 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { ErrorPluma } from './almacen.js';
+import { ErrorPluma, reemplazar } from './almacen.js';
 
 const derivar = promisify(scrypt);
 const INTENTOS = 5; // después de estos fallos hay que esperar, y cada nuevo fallo duplica la espera
@@ -19,22 +19,25 @@ export function crearPin(ruta) {
     return r;
   };
   const leer = async () => {
+    // Si el archivo está dañado la app sigue bloqueada, con las instrucciones para recuperarla a la vista.
+    const danado = { danado: true };
     try {
-      return JSON.parse(await fs.readFile(ruta, 'utf8'));
+      const d = JSON.parse(await fs.readFile(ruta, 'utf8'));
+      return typeof d?.sal === 'string' && typeof d.clave === 'string' ? d : danado;
     } catch (e) {
-      if (e.code === 'ENOENT') return null;
-      throw new ErrorPluma(500, 'No se pudo leer el archivo del PIN');
+      return e.code === 'ENOENT' ? null : danado;
     }
   };
   async function escribir(datos) {
     await fs.mkdir(path.dirname(ruta), { recursive: true });
     const temporal = `${ruta}.${randomUUID()}.tmp`;
     await fs.writeFile(temporal, JSON.stringify(datos), { mode: 0o600 });
-    await fs.rename(temporal, ruta);
+    await reemplazar(temporal, ruta);
   }
   const espera = (d) => Math.max(0, Math.ceil(((d?.hasta ?? 0) - Date.now()) / 1000));
 
   async function comprobar(d, pin) {
+    if (d.danado) throw new ErrorPluma(500, 'No se pudo leer el archivo del PIN');
     if (espera(d)) throw new ErrorPluma(429, 'Demasiados intentos');
     // El fallo se anota antes de comprobar: cerrar la app a mitad no regala intentos.
     const fallos = (d.fallos ?? 0) + 1;

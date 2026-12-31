@@ -26,7 +26,17 @@ export const ATAJOS = {
 const RESERVADOS = new Set(['B', 'I', 'U', 'E', 'Z', 'Y', 'A', 'C', 'V', 'X', 'Shift+S', 'Shift+H', 'Shift+Z', 'Shift+B', 'Shift+7', 'Shift+8', 'Shift+9', 'Alt+0', 'Alt+1', 'Alt+2', 'Alt+3', 'Alt+C', ',', '.'].map((k) => `Mod+${k}`));
 RESERVADOS.delete('Mod+,');
 
+const LETRA = [14, 22];
 const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, orden: 'actualizado', autobloqueo: 0, atajos: {}, ignoradas: [] };
+// El archivo se puede editar a mano o dañar: lo que no sirve se ignora.
+const uno = (...valores) => (x) => valores.includes(x);
+const siONo = uno(true, false);
+const VALIDOS = {
+  tema: (x) => TEMAS.some(([id]) => id === x), idioma: uno('es', 'en'), letra: (x) => Number.isInteger(x) && x >= LETRA[0] && x <= LETRA[1],
+  ancho: uno('normal', 'amplio'), animar: siONo, buho: siONo, orden: uno('actualizado', 'creado', 'titulo'), autobloqueo: uno(0, 1, 5, 15, 30, 60),
+  atajos: (x) => Boolean(x) && !Array.isArray(x) && typeof x === 'object' && Object.values(x).every((v) => typeof v === 'string'),
+  ignoradas: (x) => Array.isArray(x) && x.every((v) => typeof v === 'string'),
+};
 export const ajustes = { ...PREDETERMINADOS };
 export const mac = /Mac/.test(navigator.platform);
 
@@ -65,9 +75,7 @@ function persistir() {
 
 export async function cargarAjustes() {
   const guardados = await api('/api/ajustes').catch(() => ({}));
-  for (const k of Object.keys(PREDETERMINADOS)) if (typeof guardados[k] === typeof PREDETERMINADOS[k]) ajustes[k] = guardados[k];
-  if (!Array.isArray(ajustes.ignoradas)) ajustes.ignoradas = [];
-  if (!TEMAS.some(([id]) => id === ajustes.tema)) ajustes.tema = PREDETERMINADOS.tema;
+  for (const [k, vale] of Object.entries(VALIDOS)) if (vale(guardados?.[k])) ajustes[k] = guardados[k];
   localStorage.setItem('pluma', JSON.stringify(ajustes));
   aplicar();
 }
@@ -177,7 +185,7 @@ const PARTES = {
       }, el('span', { className: 'muestra', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('i')), el('span', { textContent: idiomaActual() === 'en' ? en : es }))))),
       grupo(t('lectura'),
         fila(t('tamanoTexto'), '', el('span', { className: 'deslizador' }, el('input', {
-          type: 'range', id: 'aj-letra', min: 14, max: 22, 'aria-label': t('tamanoTexto'), value: ajustes.letra, oninput: (e) => {
+          type: 'range', id: 'aj-letra', min: LETRA[0], max: LETRA[1], 'aria-label': t('tamanoTexto'), value: ajustes.letra, oninput: (e) => {
             ajustes.letra = Number(e.target.value);
             valor.textContent = `${ajustes.letra} px`;
             aplicar();

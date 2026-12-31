@@ -50,6 +50,7 @@ async function leerJson(req) {
 
 export function crearServidor(carpeta, { sincronizador = null, rutaPin = path.join(os.homedir(), '.pluma', 'pin.json') } = {}) {
   const almacen = crearAlmacen(carpeta);
+  sincronizador?.usarTurno(almacen.enExclusiva);
   const pin = crearPin(rutaPin);
 
   async function atender(req, res) {

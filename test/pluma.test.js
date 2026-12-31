@@ -292,3 +292,18 @@ test('un título largo no parte un emoji', async (t) => {
   assert.equal((await a.listar()).notas[0].id, n.id);
   assert.equal(n.id, `A/${'x'.repeat(99)}.md`);
 });
+
+test('un archivo de PIN dañado deja la app bloqueada, no abierta', async (t) => {
+  const { crearPin } = await import('../src/pin.js');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pluma-pin-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const ruta = path.join(dir, 'pin.json');
+  for (const malo of ['{"pin":', 'null', '{}', '[]']) {
+    await fs.writeFile(ruta, malo);
+    const pin = crearPin(ruta);
+    const v = await pin.ver('');
+    assert.deepEqual([v.activo, v.abierto, await pin.abierto('')], [true, false, false]);
+    await assert.rejects(pin.abrir('1234'), /archivo del PIN/);
+    await assert.rejects(pin.poner('', '1234'), /archivo del PIN/);
+  }
+});

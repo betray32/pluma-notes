@@ -92,7 +92,7 @@ const SELLO = /\.(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)-[0-9a-f]{4}\.md$/
 const enUnaLinea = (t) => t.replace(/\s+/g, ' ').trim();
 
 // En Windows, un antivirus o git pueden tener el archivo tomado un instante.
-async function reemplazar(de, a) {
+export async function reemplazar(de, a) {
   for (let n = 1; ; n++) {
     try {
       return await fs.rename(de, a);
@@ -189,6 +189,7 @@ export function crearAlmacen(carpeta) {
   }
 
   async function todas() {
+    await mezcla;
     const grupos = await Promise.all((await libretas()).map(async (libreta) => {
       const entradas = await fs.readdir(path.join(raiz, libreta), { withFileTypes: true });
       const archivos = entradas.filter((e) => e.isFile() && e.name.endsWith('.md') && !e.name.startsWith('.'));
@@ -241,6 +242,7 @@ export function crearAlmacen(carpeta) {
   }
 
   async function leer(id) {
+    await mezcla;
     const texto = await fs.readFile(await rutaNota(id), 'utf8');
     const { campos, cuerpo } = separar(texto);
     return {
@@ -301,6 +303,18 @@ export function crearAlmacen(carpeta) {
     cola = turno.catch(() => {});
     return turno;
   };
+
+  // Para mezclar lo del otro equipo: nadie guarda ni lee notas mientras git cambia los archivos.
+  let mezcla = null;
+  const enExclusiva = (tarea) => enFila(async () => {
+    const turno = tarea();
+    mezcla = turno.catch(() => {});
+    try {
+      return await turno;
+    } finally {
+      mezcla = null;
+    }
+  });
 
   const guardar = (id, { titulo, cuerpo, version }) => enFila(async () => {
     if (typeof titulo !== 'string' || !titulo.trim() || typeof cuerpo !== 'string') {
@@ -527,6 +541,6 @@ export function crearAlmacen(carpeta) {
 
   return {
     leerAjustes, guardarAjustes, raiz, listar, leer, guardar, crear, cambiar, borrar, resolver, adjuntar,
-    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar, analisis,
+    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar, analisis, enExclusiva,
   };
 }

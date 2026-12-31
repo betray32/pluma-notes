@@ -82,7 +82,10 @@ const rutaMd = (r) => r.replace(/[\s()<>\\]/g, (c) => `%${c.charCodeAt(0).toStri
 function crearConversor(libreta) {
   const td = new TurndownService({ headingStyle: 'atx', hr: '---', bulletListMarker: '-', codeBlockStyle: 'fenced', emDelimiter: '*' });
   const escapar = td.escape.bind(td);
-  td.escape = (t) => escapar(t).replace(/</g, '\\<').replace(/&(?=#?\w+;)/g, '\\&').replace(/~/g, '\\~').replace(/\|/g, '\\|');
+  const proteger = (t) => escapar(t).replace(/</g, '\\<').replace(/&(?=#?\w+;)/g, '\\&').replace(/~/g, '\\~').replace(/\|/g, '\\|')
+    .replace(/^(\s*\d+)\)(?=\s|$)/, '$1\\)');
+  // Una dirección se enlaza sola tal como está escrita: una barra adentro la rompería.
+  td.escape = (t) => t.split(/((?:https?:\/\/|www\.)[^\s<>]+>?)/).map((x, i) => (i % 2 ? x.replace(/>$/, '&gt;') : x && proteger(x))).join('');
 
   // **texto:**pegado no se reconoce como negrita en Markdown: en ese caso se usa HTML.
   const marca = (signo, etiqueta) => (contenido, nodo) => {
@@ -131,7 +134,8 @@ function crearConversor(libreta) {
   td.addRule('parrafoDeLista', {
     filter: (n) => n.localName === 'p' && n.parentNode.localName === 'li' && !n.previousElementSibling
       && ['UL', 'OL'].includes(n.nextElementSibling?.nodeName),
-    replacement: (c) => `\n${c}\n`,
+    // Una lista que no parte en 1 necesita una línea en blanco antes.
+    replacement: (c, n) => `\n${c}\n${(n.nextElementSibling.getAttribute('start') ?? '1') === '1' ? '' : '\n'}`,
   });
   td.addRule('item', {
     filter: 'li',
