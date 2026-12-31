@@ -75,8 +75,10 @@ async function abrir() {
   const carpeta = await carpetaDeNotas();
   if (!carpeta) return app.quit();
   sincronizador = process.env.PLUMA_SIN_SUBIR ? null : await prepararSincronizador(carpeta);
-  const servidor = crearServidor(carpeta, { sincronizador });
-  await new Promise((listo, fallo) => servidor.once('error', fallo).listen(0, '127.0.0.1', listo));
+  const servidor = crearServidor(carpeta, { sincronizador, rutaPin: path.join(app.getPath('userData'), 'pin.json') });
+  // Con un puerto fijo el navegador recuerda el tema entre sesiones. Si está ocupado, sirve cualquiera.
+  const escuchar = (puerto) => new Promise((listo, fallo) => servidor.once('error', fallo).listen(puerto, '127.0.0.1', listo));
+  await escuchar(43917).catch(() => escuchar(0));
   const origen = `http://127.0.0.1:${servidor.address().port}`;
 
   ventana = new BrowserWindow({

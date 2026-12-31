@@ -21,6 +21,7 @@
     <nav id="navegacion" data-t-aria="navegacion"></nav>
     <div class="pie">
       <button id="nube" hidden><span class="aro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></svg></span><span id="nube-texto" role="status"></span></button>
+      <button id="bloquear" hidden><i data-icono="candado"></i><span data-t="bloquearAhora"></span></button>
       <button id="abrir-temas"><i data-icono="tema"></i><span data-t="temas"></span></button>
       <button id="abrir-ajustes"><i data-icono="ajustes"></i><span data-t="ajustes"></span></button>
     </div>
@@ -82,7 +83,8 @@
   <dialog id="paleta"><label class="busqueda"><i data-icono="buscar"></i><input id="paleta-texto" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="paleta-lista" data-t-ph="paletaPista" data-t-aria="buscarTodo"></label><div id="paleta-lista" role="listbox"></div></dialog>
   <dialog id="ajustes"></dialog>
   <dialog id="dialogo"></dialog>
+  <dialog id="bloqueo"></dialog>
   <div id="menu-flotante" role="menu" hidden></div>
-  <div id="aviso" role="status"></div>
+  <div id="aviso" role="status" popover="manual"></div>
 </body>
 </html>

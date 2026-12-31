@@ -1,4 +1,5 @@
 import { abrirAjustes, accionDe, ajustes, ATAJOS, atajo, cambiar, cargarAjustes, cuandoCambie, temaSiguiente, verAtajo } from './ajustes.js';
+import { bloqueada, bloquear, desbloquear, mirarPin, pin, vigilar } from './bloqueo.js';
 import { animarBuho, crearBuho } from './buho.js';
 import { abrirEditor, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
 import { fechaLarga, fechaMedia, fechaMes, t } from './i18n.js';
@@ -447,6 +448,7 @@ const ACCIONES = {
   guardar: () => guardar(), acceso: alternarAcceso, concentrar: () => estado.nota && document.body.classList.toggle('concentrado'),
   lateral: () => (matchMedia('(max-width: 960px)').matches ? document.body.classList.toggle('menu-abierto') : document.body.classList.toggle('sin-lateral')),
   markdown: alternarMarkdown, siguiente: () => vecina(1), anterior: () => vecina(-1), tema: temaSiguiente, ajustes: () => abrirAjustes(),
+  bloquear: intentar(() => (pin.activo ? bloquear() : abrirAjustes('seguridad'))),
 };
 function vecina(paso) {
   if (estado.vista.tipo === 'papelera') return;
@@ -471,7 +473,7 @@ const buscarPaleta = intentar(async () => {
   const acciones = Object.entries(ATAJOS).filter(([a, [, clave]]) => a !== 'paleta' && normalizar(t(clave)).includes(normalizar(q)));
   const opcion = (hacer, ...hijos) => el('button', { type: 'button', role: 'option', tabIndex: -1, onclick: () => { $('paleta').close(); hacer(); } }, ...hijos);
   const filasNotas = notas.slice(0, q ? 20 : 6).map((n) => opcion(() => abrir(n.id), icono('todas'), el('span', {}, el('strong', {}, ...resaltar(n.titulo, q)), el('small', {}, ...(q && !n.privada ? resaltar(n.extracto, q) : [n.libreta])))));
-  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', acceso: 'estrella', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown' }[a] ?? 'siguiente'),
+  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', acceso: 'estrella', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown', bloquear: 'candado' }[a] ?? 'siguiente'),
     el('span', {}, ...resaltar(t(clave), q)), el('kbd', { textContent: verAtajo(atajo(a)) })));
   paleta.filas = [...filasNotas, ...filasAcciones];
   paleta.indice = 0;
@@ -496,6 +498,10 @@ let relojNube;
 let nube = {};
 async function mirarNube() {
   clearTimeout(relojNube);
+  if (bloqueada()) {
+    relojNube = setTimeout(mirarNube, 2000);
+    return;
+  }
   const antes = nube.estado;
   nube = await api('/api/sincronizar').catch(() => nube);
   if (!nube.disponible) return;
@@ -525,6 +531,7 @@ $('nube').onclick = intentar(async () => {
 
 // Avisa una vez por día y nota: dentro de la app y con una notificación del sistema.
 function revisarRecordatorios() {
+  if (bloqueada()) return; // no se muestran títulos con la app bloqueada
   const hoy = diaDe(new Date());
   const [dia, ...vistas] = JSON.parse(localStorage.getItem('pluma-avisos') ?? '[]');
   const ya = new Set(dia === hoy ? vistas : []);
@@ -572,7 +579,8 @@ cuandoCambie((clave) => {
 $('nueva').onclick = nuevaNota;
 for (const b of document.querySelectorAll('[data-accion]')) b.onclick = () => ACCIONES[b.dataset.accion]();
 $('abrir-temas').onclick = () => abrirAjustes('apariencia');
-$('abrir-ajustes').onclick = () => abrirAjustes('general');
+$('bloquear').onclick = intentar(bloquear);
+$('abrir-ajustes').onclick = () => abrirAjustes();
 $('menu').onclick = () => document.body.classList.toggle('menu-abierto');
 $('opciones-vista').onclick = () => menuLibreta($('opciones-vista'), estado.vista.valor);
 $('orden').onchange = (e) => { cambiar('orden', e.target.value); refrescar({ animar: true }).catch(() => {}); };
@@ -602,7 +610,7 @@ $('paleta-texto').onkeydown = (e) => {
   e.preventDefault();
   marcarPaleta();
 };
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('pointerdown', (e) => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('pointerdown', (e) => { if (e.target === d && d.id !== 'bloqueo') d.close(); });
 
 addEventListener('keydown', (e) => {
   if (e.defaultPrevented) return;
@@ -617,6 +625,7 @@ addEventListener('beforeunload', (e) => { if (hayCambios()) { guardar(); e.preve
 document.addEventListener('visibilitychange', () => { if (document.hidden && hayCambios()) guardar(); });
 // Al volver a la ventana se ven los cambios hechos por otros programas.
 async function recargarAbierta() {
+  if (bloqueada()) return;
   await refrescar();
   const { nota } = estado;
   if (!nota || hayCambios()) return;
@@ -624,10 +633,19 @@ async function recargarAbierta() {
   if (estado.nota === nota && nueva.version !== nota.version && !hayCambios()) mostrarNota(nueva, { markdown: enMarkdown() });
 }
 addEventListener('focus', intentar(recargarAbierta));
-window.plumaGuardar = async () => (await guardar()) && !hayCambios();
+window.plumaGuardar = async () => (bloqueada() || (await guardar())) && !hayCambios();
 
 await cargarAjustes();
 pintarTextos();
+// Con PIN, la portada da paso al teclado y nada de las notas se pide antes.
+const conPin = !(await mirarPin().catch(() => ({ abierto: true }))).abierto;
+if (conPin) {
+  await new Promise((r) => { setTimeout(r, sinMovimiento() ? 0 : Math.max(0, 1150 - performance.now())); });
+  const abierta = desbloquear();
+  $('splash').remove();
+  await abierta;
+}
+vigilar(() => guardar());
 await intentar(() => refrescar({ animar: true }))();
 const inicial = decodeURIComponent(location.hash.slice(1));
 if (inicial && estado.todas.some((n) => n.id === inicial)) await abrir(inicial);
@@ -636,7 +654,7 @@ setTimeout(revisarRecordatorios, 1800);
 setInterval(revisarRecordatorios, 600_000);
 // El splash termina su dibujo aunque los datos lleguen antes; si tardan, espera.
 const falta = sinMovimiento() ? 0 : Math.max(0, 1150 - performance.now());
-setTimeout(() => {
+if (!conPin) setTimeout(() => {
   $('splash').classList.add('sale');
   setTimeout(() => $('splash').remove(), sinMovimiento() ? 0 : 450);
 }, falta);

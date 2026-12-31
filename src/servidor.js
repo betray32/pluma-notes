@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crearAlmacen, ErrorPluma } from './almacen.js';
+import { crearPin } from './pin.js';
 
 const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -46,8 +48,9 @@ async function leerJson(req) {
   throw new ErrorPluma(400, 'Datos no válidos');
 }
 
-export function crearServidor(carpeta, { sincronizador = null } = {}) {
+export function crearServidor(carpeta, { sincronizador = null, rutaPin = path.join(os.homedir(), '.pluma', 'pin.json') } = {}) {
   const almacen = crearAlmacen(carpeta);
+  const pin = crearPin(rutaPin);
 
   async function atender(req, res) {
     // Solo se acepta este equipo, y las escrituras deben venir de la propia app.
@@ -62,6 +65,27 @@ export function crearServidor(carpeta, { sincronizador = null } = {}) {
     };
     const id = url.searchParams.get('id') ?? '';
     const operacion = `${req.method} ${url.pathname}`;
+
+    const sesion = /(?:^|;\s*)pluma=([0-9a-f]+)/.exec(req.headers.cookie ?? '')?.[1];
+    const conSesion = (nueva) => {
+      res.setHeader('Set-Cookie', `pluma=${nueva}; HttpOnly; SameSite=Strict; Path=/`);
+      return json({ ok: true });
+    };
+    if (operacion === 'GET /api/pin') return json(await pin.ver(sesion));
+    if (operacion === 'POST /api/pin') return conSesion(await pin.abrir((await leerJson(req)).pin));
+    // Con el PIN puesto y sin desbloquear solo se entregan los archivos de la app y las preferencias (tema e idioma).
+    if (/^\/(api|archivos)\//.test(url.pathname) && operacion !== 'GET /api/ajustes' && !(await pin.abierto(sesion))) {
+      throw new ErrorPluma(423, 'Pluma está bloqueada');
+    }
+    if (operacion === 'PUT /api/pin') {
+      const { pin: nuevo, actual } = await leerJson(req);
+      return conSesion(await pin.poner(nuevo, actual));
+    }
+    if (operacion === 'DELETE /api/pin') {
+      pin.cerrar();
+      return json({ ok: true });
+    }
+
     if (sincronizador && req.method !== 'GET' && /^\/api\/(nota|notas|adjuntos|libretas|papelera)$/.test(url.pathname)) {
       res.on('finish', () => { if (res.statusCode < 400) sincronizador.avisarCambio(); });
     }

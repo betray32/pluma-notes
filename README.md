@@ -14,6 +14,7 @@ A desktop notes app for Windows and macOS. Every note is a plain Markdown file i
 - **Calendar, daily note and reminders**: see what you wrote each day and get notified when a note is due.
 - **11 themes**, animations you can turn off, and a focus mode.
 - **Keyboard shortcuts** you can change in Settings.
+- **Optional PIN**: Pluma can ask for a 4 to 8 digit PIN when it opens, and lock itself when idle.
 - **English and Spanish**, switchable at any time.
 - **Careful with your files**: each edit keeps a previous version, and Pluma warns you if another program changed the note. Notes tagged `credentials` hide their preview in lists.
 
@@ -34,6 +35,18 @@ Pluma opens with sample notes in `Documents/Pluma`. Pick another folder in **Set
 | `npm run web` | Serves the app at `http://localhost:4321` |
 | `npm test` | Runs the tests |
 | `npm run dist` | Builds the installer for your system into `release/` |
+
+## PIN
+
+Turn it on in **Settings → Security**. The PIN protects the app on that computer. It does not encrypt your files, so anyone who can open the notes folder can still read them.
+
+If you forget it, close Pluma, delete `pin.json` and open Pluma again. Your notes are not affected.
+
+| System | File |
+| --- | --- |
+| Windows | `%APPDATA%\pluma-notes\pin.json` |
+| macOS | `~/Library/Application Support/pluma-notes/pin.json` |
+| `npm run web` | `.pluma/pin.json` in your user folder |
 
 ## How notes are stored
 

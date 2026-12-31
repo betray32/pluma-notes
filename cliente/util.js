@@ -1,5 +1,5 @@
 import {
-  Baseline, Bell, Bold, Calendar, CalendarHeart, ChevronLeft, ChevronRight, Code, Copy, LockKeyhole, Columns3, createElement, Ellipsis, Eraser, FileCode, Focus,
+  Baseline, Bell, Bold, Calendar, CalendarHeart, ChevronLeft, ChevronRight, Code, Copy, Delete, Folder, Info, Keyboard, LockKeyhole, ShieldCheck, SlidersHorizontal, Columns3, createElement, Ellipsis, Eraser, FileCode, Focus,
   Heading1, Heading2, Heading3, Highlighter, Image, Italic, Link, List, ListChecks, ListOrdered, Menu, Minus, Notebook, NotebookText, Palette,
   Pilcrow, Plus, Quote, Redo2, Rows3, Search, Settings, SquareCode, SquarePen, Star, Strikethrough, Subscript, Superscript, Table, TableColumnsSplit, TableRowsSplit, Tag, Trash2,
   Underline, Undo2, X,
@@ -7,7 +7,7 @@ import {
 import { t } from './i18n.js';
 
 const ICONOS = {
-  copiar: Copy, candado: LockKeyhole,
+  copiar: Copy, candado: LockKeyhole, borrarNumero: Delete, carpeta: Folder, general: SlidersHorizontal, apariencia: Palette, seguridad: ShieldCheck, atajos: Keyboard, acerca: Info,
   color: Baseline, campana: Bell, negrita: Bold, calendario: Calendar, diario: CalendarHeart, volver: ChevronLeft, siguiente: ChevronRight, codigo: Code,
   columnaMas: Columns3, mas: Ellipsis, limpiar: Eraser, markdown: FileCode, concentrar: Focus, titulo1: Heading1, titulo2: Heading2, titulo3: Heading3,
   resaltar: Highlighter, imagen: Image, cursiva: Italic, enlace: Link, vinetas: List, tareas: ListChecks, numeros: ListOrdered, menu: Menu,
@@ -36,6 +36,9 @@ export function ponerIconos() {
   for (const e of document.querySelectorAll('i[data-icono]')) e.replaceWith(icono(e.dataset.icono));
 }
 
+let desbloquear = null;
+export const cuandoSeBloquee = (f) => { desbloquear = f; };
+
 export async function api(ruta, { json, ...opciones } = {}) {
   const r = await fetch(ruta, {
     ...opciones,
@@ -43,7 +46,12 @@ export async function api(ruta, { json, ...opciones } = {}) {
     body: json === undefined ? opciones.body : JSON.stringify(json),
   });
   const datos = await r.json();
-  if (r.ok && opciones.method && !/ajustes|sincronizar/.test(ruta)) document.dispatchEvent(new Event('pluma-cambio'));
+  // La app se bloqueó mientras tanto: se pide el PIN y se repite la operación, sin perder nada.
+  if (r.status === 423 && desbloquear) {
+    await desbloquear();
+    return api(ruta, { json, ...opciones });
+  }
+  if (r.ok && opciones.method && !/ajustes|sincronizar|pin/.test(ruta)) document.dispatchEvent(new Event('pluma-cambio'));
   if (!r.ok) throw Object.assign(new Error(t(datos.error)), { estado: r.status });
   return datos;
 }
@@ -51,8 +59,11 @@ export async function api(ruta, { json, ...opciones } = {}) {
 let relojAviso;
 export function avisar(texto, accion) {
   $('aviso').replaceChildren(texto, ...(accion ? [el('button', { textContent: accion.texto, onclick: () => { $('aviso').replaceChildren(); accion.hacer(); } })] : []));
+  // Se vuelve a mostrar para quedar encima de cualquier ventana abierta.
+  if ($('aviso').matches(':popover-open')) $('aviso').hidePopover();
+  $('aviso').showPopover();
   clearTimeout(relojAviso);
-  relojAviso = setTimeout(() => $('aviso').replaceChildren(), accion ? 8000 : 4000);
+  relojAviso = setTimeout(() => { $('aviso').replaceChildren(); $('aviso').hidePopover(); }, accion ? 8000 : 4000);
 }
 export const intentar = (f) => async (...a) => {
   try {

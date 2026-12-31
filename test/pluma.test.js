@@ -17,7 +17,7 @@ before(async () => {
   await fs.writeFile(path.join(carpeta, 'A', 'adjuntos', 'x.svg'), '<svg/>');
   await fs.writeFile(path.join(carpeta, 'INDICE.md'), '# fuera');
   almacen = crearAlmacen(carpeta);
-  servidor = crearServidor(carpeta);
+  servidor = crearServidor(carpeta, { rutaPin: path.join(carpeta, '.pin.json') });
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
   puerto = servidor.address().port;
 });
@@ -162,4 +162,31 @@ test('una nota con credenciales no muestra su contenido en la lista', async () =
   } finally {
     await fs.rm(carpeta, { recursive: true, force: true });
   }
+});
+
+test('con PIN no se entrega nada hasta escribirlo, y varios fallos obligan a esperar', async () => {
+  const mandar = (method, datos, cookie = '') => pedir('/api/pin', { method, headers: { 'X-Pluma': '1', cookie }, body: datos && JSON.stringify(datos) });
+  const galleta = (r) => r.cabeceras['set-cookie'][0].split(';')[0];
+  assert.equal((await mandar('PUT', { pin: '12a4' })).estado, 400);
+  const creado = await mandar('PUT', { pin: '2468' });
+  assert.equal(creado.estado, 200);
+  assert.doesNotMatch(await fs.readFile(path.join(carpeta, '.pin.json'), 'utf8'), /2468/);
+  for (const ruta of ['/api/notas', '/api/nota?id=A/uno.md', '/api/papelera', '/archivos/A/uno.md']) assert.equal((await pedir(ruta)).estado, 423, ruta);
+  assert.equal((await mandar('PUT', { pin: '' })).estado, 423);
+  assert.deepEqual(JSON.parse((await pedir('/api/pin')).texto), { activo: true, abierto: false, largo: 4, espera: 0 });
+  assert.equal((await pedir('/api/notas', { headers: { cookie: galleta(creado) } })).estado, 200);
+
+  const abierto = await mandar('POST', { pin: '2468' });
+  const cookie = galleta(abierto);
+  assert.equal((await mandar('PUT', { pin: '', actual: '0000' }, cookie)).estado, 403);
+  await mandar('DELETE', null, cookie);
+  assert.equal((await pedir('/api/notas', { headers: { cookie } })).estado, 423);
+
+  // Aunque se manden juntos, solo se prueban los permitidos; después ni el correcto sirve.
+  assert.equal((await mandar('POST', { pin: '2468' })).estado, 200);
+  const fallos = await Promise.all(Array.from({ length: 8 }, () => mandar('POST', { pin: '1111' })));
+  assert.deepEqual(fallos.map((r) => r.estado).sort(), [403, 403, 403, 403, 403, 429, 429, 429]);
+  assert.equal((await mandar('POST', { pin: '2468' })).estado, 429);
+  await fs.unlink(path.join(carpeta, '.pin.json'));
+  assert.equal((await pedir('/api/notas')).estado, 200);
 });

@@ -1,3 +1,4 @@
+import { bloquear, pin, ponerPin, quitarPin } from './bloqueo.js';
 import { idiomaActual, t, traducir } from './i18n.js';
 import { $, api, avisar, el, icono, intentar, sinMovimiento } from './util.js';
 
@@ -20,12 +21,12 @@ export const ATAJOS = {
   paleta: ['Mod+K', 'buscarTodo'], nueva: ['Mod+N', 'nuevaNota'], diario: ['Mod+Shift+D', 'notaDelDia'], calendario: ['Mod+Shift+A', 'calendario'],
   buscar: ['Mod+Shift+F', 'buscarLista'], guardar: ['Mod+S', 'guardarAhora'], acceso: ['Mod+D', 'accesoDirecto'], concentrar: ['F9', 'concentracion'],
   lateral: ['Mod+\\', 'barraLateral'], markdown: ['Mod+Shift+M', 'modoMarkdown'], siguiente: ['Alt+ArrowDown', 'notaSiguiente'],
-  anterior: ['Alt+ArrowUp', 'notaAnterior'], tema: ['Mod+Shift+T', 'temaSiguiente'], ajustes: ['Mod+,', 'ajustes'],
+  anterior: ['Alt+ArrowUp', 'notaAnterior'], tema: ['Mod+Shift+T', 'temaSiguiente'], ajustes: ['Mod+,', 'ajustes'], bloquear: ['Mod+Shift+L', 'bloquearAhora'],
 };
 const RESERVADOS = new Set(['B', 'I', 'U', 'E', 'Z', 'Y', 'A', 'C', 'V', 'X', 'Shift+S', 'Shift+H', 'Shift+Z', 'Shift+B', 'Shift+7', 'Shift+8', 'Shift+9', 'Alt+0', 'Alt+1', 'Alt+2', 'Alt+3', 'Alt+C', ',', '.'].map((k) => `Mod+${k}`));
 RESERVADOS.delete('Mod+,');
 
-const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, orden: 'actualizado', atajos: {} };
+const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, orden: 'actualizado', autobloqueo: 0, atajos: {} };
 export const ajustes = { ...PREDETERMINADOS };
 export const mac = /Mac/.test(navigator.platform);
 
@@ -104,31 +105,45 @@ export function temaSiguiente() {
   avisar(idiomaActual() === 'en' ? en : es);
 }
 
-let seccion = 'apariencia';
-export function abrirAjustes(cual = 'apariencia') {
+const SECCIONES = ['general', 'apariencia', 'seguridad', 'atajos', 'acerca'];
+const GRUPOS_ATAJOS = {
+  gNotas: ['nueva', 'diario', 'guardar', 'acceso', 'siguiente', 'anterior'],
+  gBuscar: ['paleta', 'buscar', 'calendario'],
+  gVista: ['concentrar', 'lateral', 'markdown', 'tema', 'ajustes', 'bloquear'],
+};
+let seccion = 'general';
+export function abrirAjustes(cual = seccion) {
   seccion = cual;
   if (!$('ajustes').open) $('ajustes').showModal();
   pintarAjustes();
 }
 
-function opciones(clave, lista) {
-  return el('div', { className: 'segmentos', role: 'group' }, ...lista.map(([v, n]) => el('button', {
-    type: 'button', textContent: n, 'aria-pressed': String(ajustes[clave] === v), onclick: (e) => cambiar(clave, v, e),
+// Cada ajuste es una fila (nombre, explicación y control) dentro de un grupo con título.
+const grupo = (titulo, ...filas) => el('section', { className: 'grupo-ajuste' }, titulo ? el('h3', { textContent: titulo }) : null, el('div', { className: 'tarjetas-ajuste' }, ...filas.filter(Boolean)));
+const textoFila = (texto, detalle) => el('span', { className: 'texto-fila' }, el('span', { textContent: texto }), detalle ? el('small', { textContent: detalle }) : null);
+const fila = (texto, detalle, control) => el('div', { className: 'fila' }, textoFila(texto, detalle), control);
+const interruptor = (clave, texto, detalle) => el('label', { className: 'fila' }, textoFila(texto, detalle),
+  el('input', { type: 'checkbox', id: `aj-${clave}`, className: 'interruptor', checked: ajustes[clave], onchange: (e) => cambiar(clave, e.target.checked) }));
+const boton = (texto, hacer, extra = {}) => el('button', { type: 'button', textContent: texto, onclick: hacer, ...extra });
+function opciones(clave, texto, lista) {
+  return el('div', { className: 'segmentos', role: 'group', 'aria-label': texto }, ...lista.map(([v, n]) => el('button', {
+    type: 'button', id: `aj-${clave}-${v}`, textContent: n, 'aria-pressed': String(ajustes[clave] === v), onclick: (e) => cambiar(clave, v, e),
   })));
 }
-const fila = (texto, control) => el('div', { className: 'fila' }, el('span', { textContent: texto }), control);
-const interruptor = (clave, texto) => el('label', { className: 'fila' }, el('span', { textContent: texto }),
-  el('input', { type: 'checkbox', className: 'interruptor', checked: ajustes[clave], onchange: (e) => cambiar(clave, e.target.checked) }));
+const hacerYPintar = (f) => intentar(async () => {
+  await f();
+  pintarAjustes();
+});
 
-function capturar(boton, accion) {
-  boton.textContent = t('pulsaAtajo');
-  boton.classList.add('capturando');
+function capturar(tecla, accion) {
+  tecla.textContent = t('pulsaAtajo');
+  tecla.classList.add('capturando');
   const fin = () => {
-    boton.onkeydown = boton.onblur = null;
+    tecla.onkeydown = tecla.onblur = null;
     pintarAjustes(`atajo-${accion}`);
   };
-  boton.onblur = fin;
-  boton.onkeydown = (e) => {
+  tecla.onblur = fin;
+  tecla.onkeydown = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.key === 'Escape') return fin();
@@ -148,46 +163,75 @@ function capturar(boton, accion) {
   };
 }
 
+const PARTES = {
+  general: () => [grupo('',
+    fila(t('idioma'), t('idiomaDetalle'), opciones('idioma', t('idioma'), [['es', 'Español'], ['en', 'English']])),
+    window.pluma ? fila(t('carpeta'), t('carpetaDetalle'), boton(t('cambiarCarpeta'), () => window.pluma.elegirCarpeta(), { id: 'aj-carpeta' })) : null)],
+  apariencia: () => {
+    const valor = el('output', { textContent: `${ajustes.letra} px` });
+    return [
+      grupo(t('tema'), el('div', { className: 'temas' }, ...TEMAS.map(([id, es, en, fondo, uno, dos]) => el('button', {
+        type: 'button', id: `tema-${id}`, 'aria-pressed': String(ajustes.tema === id), style: `--f:${fondo};--a:${uno};--b:${dos}`, onclick: (e) => cambiar('tema', id, e),
+      }, el('span', { className: 'muestra', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'), el('i')), el('span', { textContent: idiomaActual() === 'en' ? en : es }))))),
+      grupo(t('lectura'),
+        fila(t('tamanoTexto'), '', el('span', { className: 'deslizador' }, el('input', {
+          type: 'range', id: 'aj-letra', min: 14, max: 22, 'aria-label': t('tamanoTexto'), value: ajustes.letra, oninput: (e) => {
+            ajustes.letra = Number(e.target.value);
+            valor.textContent = `${ajustes.letra} px`;
+            aplicar();
+            persistir();
+          },
+        }), valor)),
+        fila(t('anchoHoja'), '', opciones('ancho', t('anchoHoja'), [['normal', t('angosta')], ['amplio', t('amplia')]]))),
+      grupo(t('movimiento'), interruptor('animar', t('animaciones'), t('animacionesDetalle')), interruptor('buho', t('mostrarBuho'), t('buhoDetalle'))),
+    ];
+  },
+  seguridad: () => [
+    el('div', { className: `estado-pin${pin.activo ? ' puesto' : ''}` }, icono(pin.activo ? 'seguridad' : 'candado'),
+      el('div', {}, el('strong', { textContent: t(pin.activo ? 'pinPuesto' : 'pinSinPoner') }), el('p', { textContent: t(pin.activo ? 'pinPuestoTexto' : 'pinSinPonerTexto') })),
+      pin.activo ? null : boton(t('crearPin'), hacerYPintar(ponerPin), { id: 'aj-crear-pin', className: 'principal' })),
+    ...(pin.activo ? [
+      grupo(t('bloqueo'),
+        fila(t('autobloqueo'), t('autobloqueoDetalle'), el('select', { id: 'aj-autobloqueo', 'aria-label': t('autobloqueo'), onchange: (e) => cambiar('autobloqueo', Number(e.target.value)) },
+          ...[0, 1, 5, 15, 30, 60].map((m) => el('option', { value: m, textContent: m ? t('nMinutos', m) : t('nunca'), selected: ajustes.autobloqueo === m })))),
+        fila(t('bloquearAhora'), verAtajo(atajo('bloquear')), boton(t('bloquear'), intentar(bloquear), { id: 'aj-bloquear' }))),
+      grupo('PIN',
+        fila(t('cambiarPin'), '', boton(t('cambiar'), hacerYPintar(ponerPin), { id: 'aj-cambiar-pin', 'aria-label': t('cambiarPin') })),
+        fila(t('quitarPin'), '', boton(t('quitar'), hacerYPintar(quitarPin), { id: 'aj-quitar-pin', 'aria-label': t('quitarPin') }))),
+      el('details', { className: 'nota-ajuste' }, el('summary', { textContent: t('pinOlvidado') }), el('p', { textContent: t('pinRecuperar') }), el('code', { textContent: pin.archivo })),
+    ] : []),
+    el('p', { className: 'nota-ajuste', textContent: t('pinAlcance') }),
+  ],
+  atajos: () => [
+    ...Object.entries(GRUPOS_ATAJOS).map(([titulo, acciones]) => grupo(t(titulo), ...acciones.map((accion) => fila(t(ATAJOS[accion][1]), '', el('button', {
+      type: 'button', id: `atajo-${accion}`, className: 'tecla', textContent: verAtajo(atajo(accion)), 'aria-label': `${t('cambiarAtajo', t(ATAJOS[accion][1]))}: ${verAtajo(atajo(accion))}`,
+      onclick: (e) => capturar(e.currentTarget, accion),
+    }))))),
+    boton(t('restablecer'), () => { ajustes.atajos = {}; aplicar(); persistir(); pintarAjustes(); }, { id: 'aj-restablecer', disabled: !Object.keys(ajustes.atajos).length }),
+  ],
+  acerca: () => [
+    el('div', { className: 'acerca' }, el('img', { src: '/buho.webp', alt: '', width: 128, height: 128 }), el('h3', { textContent: 'Pluma Notes' }), el('p', { textContent: t('acercaTexto') })),
+    grupo('', fila(t('version'), '', el('span', { textContent: VERSION })), fila(t('licencia'), '', el('span', { textContent: 'MIT' })),
+      fila(t('codigoFuente'), '', el('a', { href: 'https://github.com/betray32/pluma-notes', target: '_blank', rel: 'noreferrer', textContent: 'GitHub' }))),
+  ],
+};
+
+let pintada = '';
 function pintarAjustes(foco) {
   const d = $('ajustes');
   if (!d.open) return;
   const previo = foco ?? document.activeElement?.id;
-  const partes = {
-    apariencia: () => [
-      el('div', { className: 'temas' }, ...TEMAS.map(([id, es, en, ...colores]) => el('button', {
-        type: 'button', id: `tema-${id}`, 'aria-pressed': String(ajustes.tema === id), onclick: (e) => cambiar('tema', id, e),
-      }, el('span', { className: 'muestra', style: `background:${colores[0]}` }, el('i', { style: `background:${colores[1]}` }), el('i', { style: `background:${colores[2]}` })),
-      el('span', { textContent: idiomaActual() === 'en' ? en : es })))),
-      fila(t('tamanoTexto'), el('input', {
-        type: 'range', id: 'aj-letra', min: 14, max: 22, 'aria-label': t('tamanoTexto'), value: ajustes.letra, oninput: (e) => {
-          ajustes.letra = Number(e.target.value);
-          aplicar();
-          persistir();
-        },
-      })),
-      fila(t('anchoHoja'), opciones('ancho', [['normal', t('angosta')], ['amplio', t('amplia')]])),
-      interruptor('animar', t('animaciones')),
-      interruptor('buho', t('mostrarBuho')),
-    ],
-    general: () => [
-      fila(t('idioma'), opciones('idioma', [['es', 'Español'], ['en', 'English']])),
-      ...(window.pluma ? [fila(t('carpeta'), el('button', { type: 'button', textContent: t('cambiarCarpeta'), onclick: () => window.pluma.elegirCarpeta() }))] : []),
-    ],
-    atajos: () => [
-      ...Object.entries(ATAJOS).map(([accion, [, clave]]) => fila(t(clave), el('button', {
-        type: 'button', id: `atajo-${accion}`, className: 'tecla', textContent: verAtajo(atajo(accion)), 'aria-label': `${t('cambiarAtajo', t(clave))}: ${verAtajo(atajo(accion))}`,
-        onclick: (e) => capturar(e.currentTarget, accion),
-      }))),
-      el('button', { type: 'button', textContent: t('restablecer'), onclick: () => { ajustes.atajos = {}; aplicar(); persistir(); pintarAjustes(); } }),
-    ],
-  };
+  const altura = pintada === seccion ? d.querySelector('.cuerpo-ajustes')?.scrollTop ?? 0 : 0;
+  const cuerpo = el('div', { className: `cuerpo-ajustes${pintada === seccion ? '' : ' entra'}` }, el('h2', { textContent: t(seccion) }), ...PARTES[seccion]());
+  pintada = seccion;
   d.setAttribute('aria-label', t('ajustes'));
   d.replaceChildren(
-    el('header', {}, el('h2', { textContent: t('ajustes') }), el('button', { type: 'button', className: 'icono', 'aria-label': t('cerrar'), onclick: () => d.close() }, icono('cerrar'))),
-    el('nav', {}, ...Object.keys(partes).map((p) => el('button', {
-      type: 'button', id: `aj-${p}`, textContent: t(p), 'aria-current': seccion === p ? 'true' : undefined, onclick: () => { seccion = p; pintarAjustes(); },
-    }))),
-    el('div', { className: 'cuerpo-ajustes' }, ...partes[seccion]()),
+    el('nav', { 'aria-label': t('ajustes') }, el('strong', { textContent: t('ajustes') }), ...SECCIONES.map((p) => el('button', {
+      type: 'button', id: `aj-${p}`, 'aria-current': seccion === p ? 'true' : undefined, onclick: () => { seccion = p; pintarAjustes(); },
+    }, icono(p), el('span', { textContent: t(p) })))),
+    cuerpo,
+    el('button', { type: 'button', id: 'aj-cerrar', className: 'icono', 'aria-label': t('cerrar'), onclick: () => d.close() }, icono('cerrar')),
   );
-  if (previo) $(previo)?.focus();
+  cuerpo.scrollTop = altura;
+  if (previo) $(previo)?.focus({ preventScroll: true });
 }
