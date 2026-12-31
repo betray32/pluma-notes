@@ -1,4 +1,5 @@
 const es = {
+  mosaico: 'Mis libretas', moFiltrar: 'Buscar una libreta', moPorNombre: 'Por nombre', moPorCantidad: 'Con más notas', moPorReciente: 'Más recientes', moSinNotas: 'Sin notas', moEditada: 'Editada el {0}', moUna: '1 libreta', moVarias: '{0} libretas',
   analisis: 'Analizador', analizador: 'Analizador', analizarLibretas: 'Analizar libretas', analizarAhora: 'Analizar ahora', analizarOtra: 'Analizar de nuevo', analizadoA: 'Analizado a las {0}',
   analisisPregunta: '¿Cómo están tus libretas?', analisisTexto: 'Pluma cuenta tus notas, mira cómo se reparten y te propone cómo ordenarlas.', analisisPrivado: 'Se calcula en este equipo. Nada cambia hasta que tú lo decidas.',
   analizando: 'Analizando…', analisisPaso1: 'Contando notas y palabras', analisisPaso2: 'Comparando contenidos', analisisPaso3: 'Buscando mejoras',
@@ -69,6 +70,7 @@ const es = {
   cReceta: '## Ingredientes\n\n| Ingrediente | Cantidad |\n| --- | --- |\n|  |  |\n\n## Preparación\n\n1. \n', cDiario: '## Hoy\n\n- [ ] \n\n## Notas\n\n',
 };
 const en = {
+  mosaico: 'My notebooks', moFiltrar: 'Find a notebook', moPorNombre: 'By name', moPorCantidad: 'Most notes', moPorReciente: 'Most recent', moSinNotas: 'No notes', moEditada: 'Edited {0}', moUna: '1 notebook', moVarias: '{0} notebooks',
   analisis: 'Analyzer', analizador: 'Analyzer', analizarLibretas: 'Analyze notebooks', analizarAhora: 'Run analysis', analizarOtra: 'Run again', analizadoA: 'Analyzed at {0}',
   analisisPregunta: 'How are your notebooks doing?', analisisTexto: 'Pluma counts your notes, shows how they are spread out and suggests ways to tidy them.', analisisPrivado: 'It runs on this computer. Nothing changes until you say so.',
   analizando: 'Analyzing…', analisisPaso1: 'Counting notes and words', analisisPaso2: 'Comparing contents', analisisPaso3: 'Looking for improvements',

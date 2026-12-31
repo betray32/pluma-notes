@@ -16,15 +16,15 @@
     <div class="firma"><span>Pluma</span><svg viewBox="0 0 260 24"><path d="M6 15C52 3 88 21 130 12s84-6 124 1" pathLength="1"/></svg></div>
   </div>
   <aside id="lateral">
-    <div class="marca"><img src="/icono.png" alt="" width="40" height="40"><span>Pluma</span></div>
-    <button id="nueva" class="principal"><i data-icono="nueva"></i><span data-t="nuevaNota"></span></button>
-    <button id="analizar" class="an-boton"><i data-icono="analizar"></i><span data-t="analizarLibretas"></span></button>
+    <div class="marca"><img src="/icono.png" alt="" width="40" height="40"><span>Pluma</span><button id="plegar" class="icono" data-t-aria="barraLateral" data-t-title="barraLateral"><i data-icono="panel"></i></button></div>
+    <button id="nueva" class="principal" data-t-title="nuevaNota"><i data-icono="nueva"></i><span data-t="nuevaNota"></span></button>
+    <button id="analizar" class="an-boton" data-t-title="analizarLibretas"><i data-icono="analizar"></i><span data-t="analizarLibretas"></span></button>
     <nav id="navegacion" data-t-aria="navegacion"></nav>
     <div class="pie">
       <button id="nube" hidden><span class="aro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></svg></span><span id="nube-texto" role="status"></span></button>
-      <button id="bloquear" hidden><i data-icono="candado"></i><span data-t="bloquearAhora"></span></button>
-      <button id="abrir-temas"><i data-icono="tema"></i><span data-t="temas"></span></button>
-      <button id="abrir-ajustes"><i data-icono="ajustes"></i><span data-t="ajustes"></span></button>
+      <button id="bloquear" data-t-title="bloquearAhora" hidden><i data-icono="candado"></i><span data-t="bloquearAhora"></span></button>
+      <button id="abrir-temas" data-t-title="temas"><i data-icono="tema"></i><span data-t="temas"></span></button>
+      <button id="abrir-ajustes" data-t-title="ajustes"><i data-icono="ajustes"></i><span data-t="ajustes"></span></button>
     </div>
   </aside>
   <section id="lista" data-t-aria="notas">
@@ -32,6 +32,7 @@
       <div class="titulo-lista">
         <button id="menu" class="icono" data-t-aria="navegacion"><i data-icono="menu"></i></button>
         <h2 id="titulo-vista"></h2>
+        <button id="ver-mosaico" class="icono" data-t-aria="mosaico" data-t-title="mosaico"><i data-icono="mosaico"></i></button>
         <button id="opciones-vista" class="icono" data-t-aria="opcionesLibreta" hidden><i data-icono="mas"></i></button>
         <select id="orden" data-t-aria="ordenar"></select>
       </div>
@@ -48,10 +49,12 @@
       <div class="inicio">
         <button data-accion="nueva"><i data-icono="nueva"></i><span data-t="nuevaNota"></span></button>
         <button data-accion="diario"><i data-icono="diario"></i><span data-t="notaDelDia"></span></button>
+        <button data-accion="mosaico"><i data-icono="mosaico"></i><span data-t="mosaico"></span></button>
         <button data-accion="paleta"><i data-icono="buscar"></i><span data-t="buscarTodo"></span></button>
       </div>
     </section>
     <section id="calendario" hidden></section>
+    <section id="mosaico" data-t-aria="mosaico" hidden></section>
     <section id="analisis" data-t-aria="analizador" hidden></section>
     <article id="nota" hidden>
       <header class="cabecera">

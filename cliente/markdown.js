@@ -177,6 +177,17 @@ export function aMarkdown(html, libreta) {
   for (const e of raiz.querySelectorAll('li[data-type=taskItem] > label')) e.remove();
   for (const e of raiz.querySelectorAll('li[data-type=taskItem] > div')) e.replaceWith(...e.childNodes);
   for (const e of raiz.querySelectorAll('colgroup')) e.remove();
+  // Una dirección pegada a un código o a un enlace se los tragaría al reabrir: se marca dónde termina.
+  for (const e of raiz.querySelectorAll('code, a[href]')) {
+    const antes = e.previousSibling;
+    const m = antes?.nodeType === 3 && !antes.parentNode.closest('a, code, pre') && /(?:https?:\/\/|www\.)[^\s<>]+$/.exec(antes.data);
+    if (!m) continue;
+    const enlace = document.createElement('a');
+    enlace.href = m[0].startsWith('www.') ? `http://${m[0]}` : m[0];
+    enlace.textContent = m[0];
+    antes.data = antes.data.slice(0, m.index);
+    e.before(enlace);
+  }
   const md = crearConversor(libreta).turndown(raiz).trim();
   return md ? `${md}\n` : '';
 }

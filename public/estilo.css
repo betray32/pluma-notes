@@ -262,9 +262,8 @@ dialog::backdrop { background: #0008; }
 #aviso { position: fixed; z-index: 60; bottom: 22px; left: 50%; translate: -50%; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 11px; background: var(--tinta); color: var(--fondo); font-weight: 550; } #aviso:empty { display: none; }
 #aviso button { background: transparent; border-color: currentColor; padding: 3px 11px; }
 
-.sin-lateral { grid-template-columns: 0 336px minmax(0, 1fr); }
 .concentrado { grid-template-columns: 0 0 minmax(0, 1fr); } .concentrado #lista { border: 0; } .concentrado #barra { opacity: .35; transition: opacity .2s; } .concentrado #barra:is(:hover, :focus-within) { opacity: 1; }
-:is(.sin-lateral, .concentrado) #lateral, .concentrado #lista { visibility: hidden; padding-inline: 0; }
+.concentrado #lateral, .concentrado #lista { visibility: hidden; padding-inline: 0; }
 
 /* Movimiento */
 @keyframes respira { 50% { transform: scale(1.012, .985); } }
@@ -284,7 +283,7 @@ dialog[open] { animation: crece .22s cubic-bezier(.2, .7, .2, 1); } #menu-flotan
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 960px) {
-  body, .sin-lateral, .concentrado { grid-template-columns: minmax(0, 1fr); }
+  body, .concentrado { grid-template-columns: minmax(0, 1fr); }
   #lateral { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 284px; background: var(--fondo); border-right: 1px solid var(--linea); translate: -100%; visibility: hidden; transition: translate .28s cubic-bezier(.3, .7, .2, 1), visibility .28s; }
   .menu-abierto #lateral { translate: 0; visibility: visible; padding-inline: 12px; box-shadow: 0 0 0 100vmax #0007; }
   #lista { border: 0; } #menu { display: inline-grid; } main { display: none; }
@@ -321,9 +320,11 @@ dialog[open] { animation: crece .22s cubic-bezier(.2, .7, .2, 1); } #menu-flotan
 .electron :is(.cabecera, #lista > header, #calendario > header) { -webkit-app-region: drag; }
 .electron :is(.cabecera, #lista > header, #calendario > header) :is(button, select, .busqueda) { -webkit-app-region: no-drag; }
 .electron.win32 .cabecera { padding-right: max(20px, var(--derecha)); }
-.electron.win32 #calendario { padding-top: 52px; }
+.electron.win32 #calendario { padding-top: 0; } .electron.win32 :is(#calendario, #analisis, #mosaico) > header { padding-top: 52px; }
+/* La portada entera sirve para mover la ventana, menos lo que se pulsa. */
+.electron #vacio { -webkit-app-region: drag; } .electron #vacio :is(button, #buho-grande) { -webkit-app-region: no-drag; }
 .electron.darwin #lateral { padding-top: 44px; }
-.electron.darwin:is(.sin-lateral, .concentrado) :is(#lista > header, .cabecera) { padding-top: 40px; }
+.electron.darwin.concentrado :is(#lista > header, .cabecera) { padding-top: 40px; }
 @media (max-width: 960px) { .electron.darwin :is(#lista > header, .cabecera) { padding-top: 40px; } .electron.win32 #lista > header { padding-top: 44px; } }
 .tiptap mark { color: #1b1b1b !important; }
 .tiptap ul[data-type=taskList] > li > div > p { margin: 0 0 .3em; }
@@ -431,7 +432,7 @@ label.fila { cursor: pointer; }
 #analisis section { margin-top: 38px; }
 #reanalizar { display: flex; align-items: center; gap: 8px; }
 .electron #analisis > header { -webkit-app-region: drag; } .electron #analisis > header button { -webkit-app-region: no-drag; }
-.electron.win32 #analisis { padding-top: 52px; }
+.electron.win32 #analisis { padding-top: 0; }
 
 .an-portada { display: grid; justify-items: center; text-align: center; padding: 5vh 0 0; }
 .an-portada h2 { font-size: 30px !important; font-weight: 750; margin-top: 22px; } .an-portada p { max-width: 44ch; margin: 8px 0 24px; color: var(--suave); } .an-portada small { margin-top: 16px; color: var(--suave); }
@@ -496,3 +497,39 @@ label.fila { cursor: pointer; }
   #ajustes > nav { padding-right: 56px; overflow: hidden; } #ajustes > nav button { padding: 8px 13px; }
   #ajustes > nav button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* Panel plegado: queda una tira con los íconos principales */
+.marca span { flex: 1; } #plegar { width: 34px; height: 34px; color: var(--suave); }
+@media (min-width: 961px) {
+  body { --tira: 68px; } .darwin { --tira: 82px; }
+  .sin-lateral:not(.concentrado) { grid-template-columns: var(--tira) 336px minmax(0, 1fr); }
+  .sin-lateral #lateral { align-items: center; padding-inline: 8px; } .sin-lateral #lateral > * { width: 48px; }
+  .sin-lateral .marca { flex-direction: column; gap: 6px; margin: 0 0 10px; } .sin-lateral .marca span { display: none; }
+  .sin-lateral :is(#nueva, #analizar) { padding: 10px 0; justify-content: center; }
+  .sin-lateral #lateral button > span:not(.aro), .sin-lateral #navegacion :is(small, h3, .sub, [data-clave^="libreta:"], [data-clave^="etiqueta:"]) { display: none; }
+  .sin-lateral #lateral :is(#navegacion, .pie) button { justify-content: center; padding-inline: 0; min-height: 40px; }
+}
+
+/* Mosaico: cada libreta es un cuaderno que se entreabre al pasar */
+#mosaico { padding: 26px 34px 60px; } #mosaico > header { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#mosaico h1 { font-size: 30px; font-weight: 750; } #mosaico > header p { margin: 2px 0 0; color: var(--suave); }
+.electron #mosaico > header { -webkit-app-region: drag; } .electron #mosaico > header button { -webkit-app-region: no-drag; } .electron.win32 #mosaico { padding-top: 0; }
+#mosaico:not([hidden]) ~ #buho-chico { display: none; }
+.mo-barra { display: flex; gap: 10px; margin: 18px 0 22px; } .mo-barra .busqueda { flex: 1; max-width: 420px; } .mo-barra select { padding: 8px 10px; background: var(--panel); }
+#mo-mesa { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; }
+.mo-libreta { position: relative; min-height: 212px; perspective: 900px; }
+.mo-libreta::before { content: ""; position: absolute; inset: 5px 0 0 9px; border: 1px solid var(--linea); border-radius: 6px 14px 14px 6px; background: repeating-linear-gradient(var(--panel) 0 21px, var(--linea) 21px 22px); }
+.mo-abrir { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; height: 100%; padding: 18px 16px 14px 32px; border-radius: 6px 14px 14px 6px; text-align: left; transform-origin: 0 50%;
+  border-color: color-mix(in srgb, var(--matiz) 45%, var(--linea)); background: linear-gradient(90deg, var(--matiz) 0 12px, #0003 12px 14px, transparent 14px), linear-gradient(150deg, color-mix(in oklab, var(--matiz) 24%, var(--panel)), var(--panel) 75%); transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
+.mo-abrir:is(:hover, :focus-visible) { transform: rotateY(-13deg); box-shadow: 14px 12px 26px #0004; background-color: transparent; }
+.mo-abrir strong { padding-right: 30px; font: 700 18px/1.25 var(--titulos); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mo-abrir small { color: var(--suave); font-size: 13px; } .mo-fecha { margin-top: auto; }
+.mo-notas { display: grid; gap: 4px; margin: 10px 0; font-size: 14px; } .mo-notas span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-libreta > .icono { position: absolute; top: 10px; right: 8px; width: 32px; height: 32px; }
+.mo-nueva { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 212px; border: 2px dashed var(--linea); border-radius: 14px; background: transparent; color: var(--suave); }
+.mo-nueva:hover { border-color: var(--acento); color: var(--tinta); }
+#mo-mesa.entra > * { animation: crece .4s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(var(--i) * 22ms); }
+@media (min-width: 961px) {
+  .en-mosaico { grid-template-columns: 276px 0 minmax(0, 1fr); } .en-mosaico.sin-lateral { grid-template-columns: var(--tira) 0 minmax(0, 1fr); } .en-mosaico #lista { visibility: hidden; border: 0; }
+}
+@media (max-width: 700px) { #mosaico { padding: 14px 12px 40px; } #mosaico h1 { font-size: 22px; } #mo-mesa { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .mo-abrir { padding-left: 26px; } .mo-abrir strong { font-size: 16px; font-stretch: 90%; } }

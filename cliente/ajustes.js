@@ -18,7 +18,7 @@ export const TEMAS = [
 ];
 
 export const ATAJOS = {
-  paleta: ['Mod+K', 'buscarTodo'], nueva: ['Mod+N', 'nuevaNota'], diario: ['Mod+Shift+D', 'notaDelDia'], calendario: ['Mod+Shift+A', 'calendario'], analizar: ['Mod+Shift+E', 'analizarLibretas'],
+  paleta: ['Mod+K', 'buscarTodo'], nueva: ['Mod+N', 'nuevaNota'], diario: ['Mod+Shift+D', 'notaDelDia'], calendario: ['Mod+Shift+A', 'calendario'], analizar: ['Mod+Shift+E', 'analizarLibretas'], mosaico: ['Mod+Shift+O', 'mosaico'],
   buscar: ['Mod+Shift+F', 'buscarLista'], guardar: ['Mod+S', 'guardarAhora'], acceso: ['Mod+D', 'accesoDirecto'], concentrar: ['F9', 'concentracion'],
   lateral: ['Mod+\\', 'barraLateral'], markdown: ['Mod+Shift+M', 'modoMarkdown'], siguiente: ['Alt+ArrowDown', 'notaSiguiente'],
   anterior: ['Alt+ArrowUp', 'notaAnterior'], tema: ['Mod+Shift+T', 'temaSiguiente'], ajustes: ['Mod+,', 'ajustes'], bloquear: ['Mod+Shift+L', 'bloquearAhora'],
@@ -27,13 +27,13 @@ const RESERVADOS = new Set(['B', 'I', 'U', 'E', 'Z', 'Y', 'A', 'C', 'V', 'X', 'S
 RESERVADOS.delete('Mod+,');
 
 const LETRA = [14, 22];
-const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, orden: 'actualizado', autobloqueo: 0, atajos: {}, ignoradas: [] };
+const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, panel: true, orden: 'actualizado', autobloqueo: 0, atajos: {}, ignoradas: [] };
 // El archivo se puede editar a mano o dañar: lo que no sirve se ignora.
 const uno = (...valores) => (x) => valores.includes(x);
 const siONo = uno(true, false);
 const VALIDOS = {
   tema: (x) => TEMAS.some(([id]) => id === x), idioma: uno('es', 'en'), letra: (x) => Number.isInteger(x) && x >= LETRA[0] && x <= LETRA[1],
-  ancho: uno('normal', 'amplio'), animar: siONo, buho: siONo, orden: uno('actualizado', 'creado', 'titulo'), autobloqueo: uno(0, 1, 5, 15, 30, 60),
+  ancho: uno('normal', 'amplio'), animar: siONo, buho: siONo, panel: siONo, orden: uno('actualizado', 'creado', 'titulo'), autobloqueo: uno(0, 1, 5, 15, 30, 60),
   atajos: (x) => Boolean(x) && !Array.isArray(x) && typeof x === 'object' && Object.values(x).every((v) => typeof v === 'string'),
   ignoradas: (x) => Array.isArray(x) && x.every((v) => typeof v === 'string'),
 };
@@ -62,6 +62,8 @@ function aplicar() {
   Object.assign(r.dataset, { tema: ajustes.tema, animar: ajustes.animar ? 'si' : 'no', ancho: ajustes.ancho, buho: ajustes.buho ? 'si' : 'no' });
   r.style.setProperty('--letra', `${ajustes.letra}px`);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--fondo').trim();
+  document.body.classList.toggle('sin-lateral', !ajustes.panel);
+  $('plegar').setAttribute('aria-expanded', String(ajustes.panel));
   traducir(ajustes.idioma);
   $('tecla-buscar').textContent = verAtajo(atajo('paleta'));
 }
@@ -117,7 +119,7 @@ export function temaSiguiente() {
 const SECCIONES = ['general', 'apariencia', 'seguridad', 'atajos', 'acerca'];
 const GRUPOS_ATAJOS = {
   gNotas: ['nueva', 'diario', 'guardar', 'acceso', 'siguiente', 'anterior'],
-  gBuscar: ['paleta', 'buscar', 'calendario', 'analizar'],
+  gBuscar: ['paleta', 'buscar', 'calendario', 'mosaico', 'analizar'],
   gVista: ['concentrar', 'lateral', 'markdown', 'tema', 'ajustes', 'bloquear'],
 };
 let seccion = 'general';
