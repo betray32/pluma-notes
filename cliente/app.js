@@ -364,7 +364,7 @@ function pintarDatos() {
   }
   const palabras = (nota.cuerpo.match(/[\p{L}\p{N}]+/gu) ?? []).length;
   $('datos').textContent = [
-    nota.creado && t('creada', fechaMedia(new Date(nota.creado))), nota.actualizado && t('actualizada', fechaMedia(new Date(nota.actualizado))), t('palabras', palabras),
+    nota.creado && t('creada', fechaMedia(new Date(nota.creado))), nota.actualizado && t('actualizada', fechaMedia(new Date(nota.actualizado))), palabras === 1 ? t('unaPalabra') : t('palabras', palabras),
   ].filter(Boolean).join(' · ');
 }
 
@@ -492,7 +492,14 @@ function pintarCalendario() {
 
 const ACCIONES = {
   paleta: () => abrirPaleta(), nueva: () => nuevaNota(), diario: () => abrirDiario(), calendario: () => irA({ tipo: 'calendario' }), mosaico: () => irA({ tipo: 'mosaico' }), analizar: () => irA({ tipo: 'analisis' }),
-  buscar: () => { document.body.classList.remove('concentrado'); $('buscar').focus(); $('buscar').select(); },
+  buscar: intentar(async () => {
+    document.body.classList.remove('concentrado');
+    if (!estado.nota && estado.vista.tipo === 'mosaico') return void $('mo-filtro').focus();
+    // En ventanas angostas la lista queda detrás de lo que esté abierto.
+    if (!$('lista').checkVisibility()) await irA({ tipo: 'todas' });
+    $('buscar').focus();
+    $('buscar').select();
+  }),
   guardar: () => guardar(), acceso: alternarAcceso, concentrar: () => estado.nota && document.body.classList.toggle('concentrado'),
   lateral: () => (matchMedia('(max-width: 960px)').matches ? document.body.classList.toggle('menu-abierto') : cambiar('panel', !ajustes.panel)),
   markdown: alternarMarkdown, siguiente: () => vecina(1), anterior: () => vecina(-1), tema: temaSiguiente, ajustes: () => abrirAjustes(),
@@ -570,6 +577,7 @@ function pintarNube() {
   if (nube.estado !== 'al-dia') $('nube').classList.remove('lista');
   $('nube').dataset.estado = nube.estado;
   $('nube-texto').textContent = t({ 'al-dia': 'nubeAlDia', subiendo: 'nubeSubiendo', pendiente: 'nubePendiente' }[nube.estado] ?? (nube.detalle === 'conflicto' ? 'nubeConflicto' : 'nubeConexion'));
+  $('nube').title = $('nube-texto').textContent; // con el panel plegado solo se ve el ícono
 }
 document.addEventListener('pluma-cambio', () => { if (nube.disponible) mirarNube(); });
 $('nube').onclick = intentar(async () => {

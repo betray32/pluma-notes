@@ -15,7 +15,10 @@ const cuantas = (n) => (n === 1 ? t('unaNota') : n ? t('nNotas', n) : t('moSinNo
 
 function tapa(l, i, { matiz, irA, menuLibreta }) {
   const mas = el('button', { type: 'button', className: 'icono', 'aria-label': `${t('opcionesLibreta')}: ${l.nombre}`, title: t('opcionesLibreta'), onclick: () => menuLibreta(mas, l.nombre) }, icono('mas'));
-  const abrir = el('button', { type: 'button', className: 'mo-abrir', 'data-libreta': l.nombre, onclick: () => irA({ tipo: 'libreta', valor: l.nombre }) },
+  const abrir = el('button', { type: 'button', className: 'mo-abrir', 'data-libreta': l.nombre, title: l.nombre, onclick: async (e) => {
+    await irA({ tipo: 'libreta', valor: l.nombre });
+    if (!e.detail) document.querySelector('#notas .tarjeta')?.focus(); // con el teclado se sigue en sus notas
+  } },
     el('strong', { textContent: l.nombre }), el('small', { textContent: cuantas(l.cantidad) }),
     el('span', { className: 'mo-notas' }, ...l.notas.slice(0, 3).map((n) => el('span', { textContent: n.titulo }))),
     l.notas.length ? el('small', { className: 'mo-fecha', textContent: t('moEditada', fechaMedia(new Date(l.notas[0].actualizado))) }) : null);

@@ -317,3 +317,16 @@ test('busca también por el nombre de la libreta', async (t) => {
   }
   assert.equal((await a.listar({ q: 'musica harina' })).notas.length, 0);
 });
+
+test('una nota con fechas ilegibles no rompe la lista ni pierde lo escrito', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  await fs.mkdir(path.join(raiz, 'A'));
+  const ruta = path.join(raiz, 'A', 'x.md');
+  await fs.writeFile(ruta, '---\ntitulo: X\ncreado: pronto\nactualizado: ayer\nrecordatorio: 2026-99-99\n---\n\nz\n');
+  const { notas: [n] } = await a.listar();
+  assert.deepEqual([n.creado, n.recordatorio, Number.isNaN(Date.parse(n.actualizado))], ['', '', false]);
+  const leida = await a.leer('A/x.md');
+  assert.deepEqual([leida.creado, leida.actualizado], ['', '']);
+  await a.cambiar('A/x.md', { acceso: true });
+  assert.match(await fs.readFile(ruta, 'utf8'), /creado: pronto/);
+});

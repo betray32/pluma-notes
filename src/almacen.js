@@ -64,11 +64,18 @@ function ponerCampo(campos, nombre, valor) {
   else campos[i] = `${nombre}: ${valor}`;
 }
 
+// Una fecha que no se entiende cuenta como vacía: así una nota mal escrita no afecta a las demás.
+function leerFecha(campos, nombre) {
+  const valor = leerCampo(campos, nombre);
+  const fecha = new Date(valor);
+  if (!valor || Number.isNaN(fecha.getTime())) return '';
+  return /^\d{4}-\d\d-\d\d/.test(valor) ? valor : fecha.toISOString();
+}
 const datosDe = (campos) => ({
-  creado: leerCampo(campos, 'creado'),
+  creado: leerFecha(campos, 'creado'),
   etiquetas: leerLista(campos, 'etiquetas'),
   acceso: leerCampo(campos, 'acceso_directo') === 'true',
-  recordatorio: leerCampo(campos, 'recordatorio'),
+  recordatorio: leerFecha(campos, 'recordatorio').slice(0, 10),
 });
 
 // Las notas con estas etiquetas no muestran su contenido en las listas.
@@ -169,7 +176,7 @@ export function crearAlmacen(carpeta) {
       .trim();
     const nota = {
       id, libreta, titulo, plano, mtimeMs, size,
-      actualizado: leerCampo(campos, 'actualizado') || new Date(mtimeMs).toISOString(),
+      actualizado: leerFecha(campos, 'actualizado') || new Date(mtimeMs).toISOString(),
       ...datosDe(campos),
       privada: leerLista(campos, 'etiquetas').some((e) => PRIVADAS.test(e)),
       imagen: /!\[[^\]]*\]\((adjuntos\/(?:[^()\s]|\([^()\s]*\))+\.(?:png|jpe?g|webp|gif))\)/i.exec(cuerpo)?.[1] ?? '',
@@ -250,7 +257,7 @@ export function crearAlmacen(carpeta) {
       libreta: id.split('/')[0],
       titulo: leerCampo(campos, 'titulo') || id.split('/')[1].slice(0, -3),
       ...datosDe(campos),
-      actualizado: leerCampo(campos, 'actualizado'),
+      actualizado: leerFecha(campos, 'actualizado'),
     };
   }
 
