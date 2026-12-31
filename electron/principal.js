@@ -139,6 +139,16 @@ async function abrir() {
     } else if (origin !== origen && ['https:', 'http:', 'mailto:'].includes(protocol)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // Si se cae el proceso que dibuja la ventana, se vuelve a cargar. Tras varias caídas seguidas, se avisa y se cierra.
+  let caidas = [];
+  webContents.on('render-process-gone', (_, { reason }) => {
+    if (cerrando || reason === 'clean-exit') return;
+    caidas = [...caidas.filter((t) => Date.now() - t < 60_000), Date.now()];
+    if (caidas.length <= 3) return void setImmediate(() => webContents.reload());
+    dialog.showErrorBox('Pluma Notes', enEspanol() ? 'La ventana dejó de funcionar varias veces. Vuelve a abrir la app.' : 'The window stopped working several times. Please open the app again.');
+    cerrando = true;
+    ventana.destroy();
+  });
   ventana.on('close', cerrar);
   await ventana.loadURL(origen);
   return undefined;
