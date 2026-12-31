@@ -148,6 +148,7 @@ export function pedirPin({ titulo, texto, largo = 0, cancelar = true, espera = 0
 export function desbloquear() {
   abriendo ??= (async () => {
     document.body.classList.add('bloqueada');
+    avisar(''); // un aviso podría mostrar el título de una nota
     for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'bloqueo') d.close();
     try {
       const e = await mirarPin();

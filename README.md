@@ -18,7 +18,18 @@ A desktop notes app for Windows and macOS. Every note is a plain Markdown file i
 - **English and Spanish**, switchable at any time.
 - **Careful with your files**: each edit keeps a previous version, and Pluma warns you if another program changed the note. Notes tagged `credentials` hide their preview in lists.
 
-## Run it
+## Download
+
+Get the installer for your system from the [latest release](../../releases/latest).
+
+| System | File |
+| --- | --- |
+| Windows, 64-bit | `PlumaNotes-<version>-win-x64.exe` |
+| macOS, Apple silicon | `PlumaNotes-<version>-mac-arm64.dmg` |
+
+The installers have no paid developer certificate, so your system may ask you to confirm the first time. On Windows, choose **More info → Run anyway**. On macOS, Control-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.
+
+## Run from source
 
 Requires [Node.js](https://nodejs.org) 20 or later.
 

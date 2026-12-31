@@ -190,3 +190,46 @@ test('con PIN no se entrega nada hasta escribirlo, y varios fallos obligan a esp
   await fs.unlink(path.join(carpeta, '.pin.json'));
   assert.equal((await pedir('/api/notas')).estado, 200);
 });
+
+/* ---------- Errores de la 1.1.0 ---------- */
+
+async function almacenNuevo(t) {
+  const raiz = await fs.mkdtemp(path.join(os.tmpdir(), 'pluma-'));
+  t.after(() => fs.rm(raiz, { recursive: true, force: true }));
+  return [crearAlmacen(raiz), raiz];
+}
+
+test('la papelera ordena por fecha de borrado', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  const vieja = new Date('2020-01-01');
+  for (const cuerpo of ['primera', 'segunda']) {
+    const n = await a.crear({ libreta: 'A', titulo: 'T', cuerpo });
+    if (cuerpo === 'segunda') await fs.utimes(path.join(raiz, n.id), vieja, vieja);
+    await a.borrar(n.id);
+    await new Promise((r) => { setTimeout(r, 5); });
+  }
+  const borradas = await a.papelera();
+  assert.ok(borradas.every((n) => Date.now() - new Date(n.borrada) < 60_000));
+  assert.match((await a.restaurar(borradas[0].id)).cuerpo, /segunda/);
+});
+
+test('nombres con paréntesis: miniatura, mover notas y renombrar libretas', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  await a.crearLibreta('B (x)');
+  await a.crear({ libreta: 'A', titulo: 'Y' });
+  const y = await a.crear({ libreta: 'A', titulo: 'Y' });
+  await a.crear({ libreta: 'A', titulo: 'Z', cuerpo: '[Y](Y%20(2).md) ![x](adjuntos/Z/foto%20(2).png)' });
+  assert.equal((await a.listar({ q: 'foto' })).notas[0].imagen, 'adjuntos/Z/foto%20(2).png');
+  const movida = await a.cambiar(y.id, { libreta: 'B (x)' });
+  await a.renombrarLibreta('B (x)', 'C');
+  const archivo = movida.id.split('/')[1];
+  const enlace = /\]\((\.\.\/C\/[^ ]+\.md)\)/.exec((await a.leer('A/Z.md')).cuerpo)[1];
+  assert.equal(decodeURIComponent(enlace), `../C/${archivo}`);
+  assert.match(await fs.readFile(path.join(raiz, 'C', archivo), 'utf8'), /^libreta: "C"$/m);
+});
+
+test('los títulos quedan en una línea y siempre dan un nombre de archivo', async (t) => {
+  const [a] = await almacenNuevo(t);
+  assert.equal((await a.crear({ libreta: 'A', titulo: 'uno\ndos', cuerpo: 'z' })).cuerpo, '# uno dos\n\nz');
+  assert.equal((await a.crear({ libreta: 'A', titulo: '???' })).id, 'A/Nota.md');
+});

@@ -407,3 +407,6 @@ label.fila { cursor: pointer; }
 @keyframes abre { 35% { clip-path: inset(0 round 0); scale: 1; opacity: 1; } to { clip-path: inset(0 0 100% round 0 0 60px 60px); opacity: .7; } }
 @media (max-height: 760px) { .total .pin-buho { width: 110px; } .pin-buho { width: 84px; } .pin-tecla { height: 52px; border-radius: 18px; } .pin-mensaje { margin-bottom: 12px; } }
 #aviso[popover] { margin: 0; inset: auto auto 26px 50%; border: 0; overflow: visible; }
+
+/* Las herramientas de tabla flotan abajo para no empujar el texto */
+#barra-tabla { position: sticky; bottom: 18px; z-index: 5; display: flex; gap: 2px; width: fit-content; margin: 0 auto; padding: 5px; border: 1px solid var(--linea); border-radius: 13px; background: var(--panel); box-shadow: 0 10px 30px #0005; animation: sube .2s ease-out; }

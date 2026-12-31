@@ -1,4 +1,5 @@
 const es = {
+  notaYaNo: 'Esta nota se borró o se movió desde otro lugar', notaRecuperada: 'La nota se había borrado. Pluma la guardó de nuevo con tus cambios.',
   continuar: 'Continuar', borrarNumero: 'Borrar el último número', pinTitulo: 'Hola de nuevo',
   pinTexto: 'Escribe tu PIN para abrir tus notas', pinOlvidado: '¿Olvidaste el PIN?', pinOlvidadoTexto: 'Tus notas siguen en su carpeta. El README de Pluma explica cómo restablecer el PIN.',
   pinEspera: 'Demasiados intentos. Prueba en {0}.', nMinutos: '{0} min', nSegundos: '{0} s',
@@ -53,6 +54,7 @@ const es = {
   cReceta: '## Ingredientes\n\n| Ingrediente | Cantidad |\n| --- | --- |\n|  |  |\n\n## Preparación\n\n1. \n', cDiario: '## Hoy\n\n- [ ] \n\n## Notas\n\n',
 };
 const en = {
+  notaYaNo: 'This note was deleted or moved from somewhere else', notaRecuperada: 'The note had been deleted. Pluma saved it again with your changes.',
   continuar: 'Continue', borrarNumero: 'Delete last digit', pinTitulo: 'Welcome back',
   pinTexto: 'Enter your PIN to open your notes', pinOlvidado: 'Forgot your PIN?', pinOlvidadoTexto: 'Your notes are still in their folder. Pluma’s README explains how to reset the PIN.',
   pinEspera: 'Too many attempts. Try again in {0}.', nMinutos: '{0} min', nSegundos: '{0} s',

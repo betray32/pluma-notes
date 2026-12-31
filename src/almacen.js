@@ -63,7 +63,7 @@ const PRIVADAS = /^(credencial(es)?|contraseñas?|claves?|credentials?|passwords
 const codificar = (ruta) => ruta.split('/').map((p) => encodeURIComponent(p).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)).join('/');
 // Reescribe los enlaces a otras notas. `nueva` recibe "Libreta/nota.md" y devuelve el enlace nuevo, o nada para dejarlo.
 function cambiarEnlaces(cuerpo, libreta, nueva) {
-  return cuerpo.replace(/\]\(([^()\s:#]+\.md)\)/g, (todo, enlace) => {
+  return cuerpo.replace(/\]\(((?:[^()\s:#]|\([^()\s:#]*\))+\.md)\)/g, (todo, enlace) => {
     try {
       const enlazada = path.posix.join(libreta, decodeURIComponent(enlace));
       const ruta = nueva(enlazada);
@@ -74,7 +74,23 @@ function cambiarEnlaces(cuerpo, libreta, nueva) {
   });
 }
 
-const SELLO = /\.\d{4}-\d\d-\d\dT[\d-]+Z-[0-9a-f]{4}\.md$/;
+const SELLO = /\.(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)-[0-9a-f]{4}\.md$/;
+const enUnaLinea = (t) => t.replace(/\s+/g, ' ').trim();
+
+// En Windows, un antivirus o git pueden tener el archivo tomado un instante.
+async function reemplazar(de, a) {
+  for (let n = 1; ; n++) {
+    try {
+      return await fs.rename(de, a);
+    } catch (e) {
+      if (n === 6 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) {
+        await fs.rm(de, { force: true }).catch(() => {});
+        throw e;
+      }
+      await new Promise((r) => { setTimeout(r, 30 * n); });
+    }
+  }
+}
 const unir = (campos, cuerpo) => `---\n${campos.join('\n')}\n---\n\n${cuerpo}`;
 
 export function nombreSeguro(texto) {
@@ -139,7 +155,7 @@ export function crearAlmacen(carpeta) {
       actualizado: leerCampo(campos, 'actualizado') || new Date(mtimeMs).toISOString(),
       ...datosDe(campos),
       privada: leerLista(campos, 'etiquetas').some((e) => PRIVADAS.test(e)),
-      imagen: /!\[[^\]]*\]\((adjuntos\/[^)\s]+\.(?:png|jpe?g|webp|gif))\)/i.exec(cuerpo)?.[1] ?? '',
+      imagen: /!\[[^\]]*\]\((adjuntos\/(?:[^()\s]|\([^()\s]*\))+\.(?:png|jpe?g|webp|gif))\)/i.exec(cuerpo)?.[1] ?? '',
       tareas: {
         hechas: (cuerpo.match(/^\s*[-*+] \[[xX]\] /gm) ?? []).length,
         total: (cuerpo.match(/^\s*[-*+] \[[ xX]\] /gm) ?? []).length,
@@ -227,7 +243,7 @@ export function crearAlmacen(carpeta) {
     if (!vigente) await resguardar(ruta, id, '.historial');
     const temporal = `${ruta}.${randomUUID()}.tmp`;
     await fs.writeFile(temporal, nuevo);
-    await fs.rename(temporal, ruta);
+    await reemplazar(temporal, ruta);
     cache.delete(id);
     recientes.set(id, { hash: hash(nuevo), hora: vigente ? previa.hora : Date.now() });
   }
@@ -263,6 +279,7 @@ export function crearAlmacen(carpeta) {
     if (typeof titulo !== 'string' || !titulo.trim() || typeof cuerpo !== 'string') {
       throw new ErrorPluma(400, 'La nota necesita un título');
     }
+    titulo = enUnaLinea(titulo);
     const ruta = await rutaNota(id);
     const actual = await fs.readFile(ruta, 'utf8');
     if (hash(actual) !== version) {
@@ -273,10 +290,10 @@ export function crearAlmacen(carpeta) {
     const simple = (t) => t.replace(/[\\\s]+/g, '').toLowerCase();
     const anterior = leerCampo(campos, 'titulo');
     const encabezado = /^# (.*)/.exec(cuerpo);
-    if (encabezado && anterior && simple(encabezado[1]) === simple(anterior) && titulo.trim() !== anterior) {
-      cuerpo = `# ${titulo.trim()}${cuerpo.slice(encabezado[0].length)}`;
+    if (encabezado && anterior && simple(encabezado[1]) === simple(anterior) && titulo !== anterior) {
+      cuerpo = `# ${titulo}${cuerpo.slice(encabezado[0].length)}`;
     }
-    ponerCampo(campos, 'titulo', JSON.stringify(titulo.trim()));
+    ponerCampo(campos, 'titulo', JSON.stringify(titulo));
     ponerCampo(campos, 'actualizado', ahora());
     await escribir(ruta, id, actual, unir(campos, cuerpo));
     return leer(id);
@@ -284,11 +301,11 @@ export function crearAlmacen(carpeta) {
 
   const crear = ({ libreta, titulo, cuerpo = '', etiquetas = [] }) => enFila(async () => {
     const carpetaLibreta = nombreSeguro(String(libreta ?? ''));
-    const base = nombreSeguro(String(titulo ?? ''));
+    const limpio = enUnaLinea(String(titulo ?? ''));
+    const base = nombreSeguro(limpio) || (limpio && 'Nota'); // un título como «???» no sirve de nombre de archivo
     if (!carpetaLibreta || !base) throw new ErrorPluma(400, 'Faltan el título o la libreta');
     if (typeof cuerpo !== 'string' || !Array.isArray(etiquetas)) throw new ErrorPluma(400, 'Datos no válidos');
     const fecha = ahora();
-    const limpio = String(titulo).trim();
     const campos = [
       `titulo: ${JSON.stringify(limpio)}`,
       `libreta: ${JSON.stringify(carpetaLibreta)}`,
@@ -400,11 +417,20 @@ export function crearAlmacen(carpeta) {
     await fs.rename(origen, destino);
     cache.clear();
     // Actualiza los enlaces de otras notas que apuntaban a la libreta.
-    const viejo = `](../${encodeURIComponent(nombre)}/`;
-    for (const { id } of await todas()) {
+    for (const { id, libreta } of await todas()) {
       const ruta = path.join(raiz, id);
       const texto = await fs.readFile(ruta, 'utf8');
-      if (texto.includes(viejo)) await escribir(ruta, id, texto, texto.replaceAll(viejo, `](../${encodeURIComponent(limpio)}/`));
+      const { campos, cuerpo } = separar(texto);
+      const corregido = cuerpo.replace(/\]\(\.\.\/((?:[^()\s/]|\([^()\s/]*\))+)\//g, (todo, otra) => {
+        try {
+          return decodeURIComponent(otra) === nombre ? `](../${codificar(limpio)}/` : todo;
+        } catch {
+          return todo;
+        }
+      });
+      const mudada = libreta === limpio && leerCampo(campos, 'libreta') === nombre;
+      if (mudada) ponerCampo(campos, 'libreta', JSON.stringify(limpio));
+      if (mudada || corregido !== cuerpo) await escribir(ruta, id, texto, campos.length ? unir(campos, corregido) : corregido);
     }
     return { nombre: limpio };
   });
@@ -431,9 +457,9 @@ export function crearAlmacen(carpeta) {
       const archivos = (await fs.readdir(path.join(base, libreta))).filter((a) => SELLO.test(a));
       return Promise.all(archivos.map(async (archivo) => {
         const { campos } = separar(await fs.readFile(path.join(base, libreta, archivo), 'utf8'));
-        const { mtime } = await fs.stat(path.join(base, libreta, archivo));
+        const [, dia, h, m, s, ms] = SELLO.exec(archivo);
         return {
-          id: `${libreta}/${archivo}`, libreta, borrada: mtime.toISOString(),
+          id: `${libreta}/${archivo}`, libreta, borrada: `${dia}${h}:${m}:${s}.${ms}`,
           titulo: leerCampo(campos, 'titulo') || archivo.replace(SELLO, ''),
         };
       }));
@@ -468,7 +494,7 @@ export function crearAlmacen(carpeta) {
   const guardarAjustes = (datos) => enFila(async () => {
     const temporal = `${rutaAjustes}.${randomUUID()}.tmp`;
     await fs.writeFile(temporal, `${JSON.stringify(datos, null, 2)}\n`);
-    await fs.rename(temporal, rutaAjustes);
+    await reemplazar(temporal, rutaAjustes);
     return datos;
   });
 

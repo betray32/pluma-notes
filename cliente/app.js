@@ -1,7 +1,7 @@
 import { abrirAjustes, accionDe, ajustes, ATAJOS, atajo, cambiar, cargarAjustes, cuandoCambie, temaSiguiente, verAtajo } from './ajustes.js';
 import { bloqueada, bloquear, desbloquear, mirarPin, pin, vigilar } from './bloqueo.js';
 import { animarBuho, crearBuho } from './buho.js';
-import { abrirEditor, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
+import { abrirEditor, cambiarId, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
 import { fechaLarga, fechaMedia, fechaMes, t } from './i18n.js';
 import { $, api, avisar, dialogo, el, icono, intentar, menu, normalizar, opcionMenu, ponerIconos, resaltar, sinMovimiento } from './util.js';
 
@@ -169,7 +169,9 @@ function sinTituloRepetido({ cuerpo, titulo }) {
 }
 const escaparTitulo = (x) => x.replace(/([\\`*_[\]<])/g, '\\$1');
 
-const hayCambios = () => Boolean(estado.nota) && ($('titulo').value.trim() !== estado.nota.titulo || !sinCambios());
+// Si se borra el título, la nota conserva el que tenía.
+const tituloActual = () => $('titulo').value.replace(/\s+/g, ' ').trim() || estado.nota.titulo;
+const hayCambios = () => Boolean(estado.nota) && (tituloActual() !== estado.nota.titulo || !sinCambios());
 function ponerEstado(clave) {
   $('estado').textContent = clave ? t(clave) : '';
   $('estado').dataset.clave = clave;
@@ -201,11 +203,20 @@ function guardar({ forzar = false } = {}) {
     }
     if (estado.conflicto && !forzar) return false;
     const cuerpo = leerCuerpo();
-    const titulo = $('titulo').value.trim() || t('sinTitulo');
+    const titulo = tituloActual();
     try {
       if (forzar) nota.version = (await api(rutaNota(nota.id))).version;
       const guardada = await api(rutaNota(nota.id), {
         method: 'PUT', json: { titulo, version: nota.version, cuerpo: estado.teniaTitulo ? `# ${escaparTitulo(titulo)}\n\n${cuerpo}` : cuerpo },
+      }).catch(async (e) => {
+        if (e.estado !== 404) throw e;
+        // La borraron desde otro lugar mientras se escribía: lo escrito no se pierde.
+        const nueva = await api('/api/notas', { method: 'POST', json: { libreta: nota.libreta, titulo, cuerpo, etiquetas: nota.etiquetas } });
+        estado.teniaTitulo = true;
+        cambiarId(nueva.id);
+        history.replaceState(null, '', `#${encodeURIComponent(nueva.id)}`);
+        avisar(t('notaRecuperada'));
+        return nueva;
       });
       Object.assign(nota, guardada);
       marcarGuardado(cuerpo);
@@ -221,7 +232,7 @@ function guardar({ forzar = false } = {}) {
         $('conflicto').hidden = false;
       } else {
         avisar(e.estado ? e.message : t('sinConexion'));
-        if (!e.estado) reloj = setTimeout(() => guardar(), 5000);
+        if (!e.estado || e.estado >= 500) reloj = setTimeout(() => guardar(), 5000);
       }
       return false;
     }
@@ -263,11 +274,12 @@ function mostrarNota(nota, { markdown = false } = {}) {
   Object.assign(estado, { nota, conflicto: false });
   $('conflicto').hidden = true;
   $('titulo').value = nota.titulo;
-  nota.titulo = $('titulo').value.trim();
+  nota.titulo = $('titulo').value.replace(/\s+/g, ' ').trim();
   mostrarZona();
   abrirEditor(nota, sinTituloRepetido(nota), { alEditar, abrirNota: abrir, markdown });
   ajustarAltura();
   ponerEstado('');
+  $('etiquetas').replaceChildren(); // una etiqueta a medio escribir era de la nota anterior
   pintarDatos();
   $('principal').scrollTop = 0;
   $('hoja').classList.remove('entra');
@@ -301,6 +313,7 @@ function pintarDatos() {
   const agregar = () => {
     const nueva = entrada.value.replace(/[,#]/g, ' ').trim();
     entrada.value = '';
+    if (estado.nota !== nota) return;
     if (nueva && !nota.etiquetas.includes(nueva)) ponerDatos({ etiquetas: [...nota.etiquetas, nueva] }).then(() => $('etiquetas').querySelector('input')?.focus());
   };
   entrada.onkeydown = (e) => {
@@ -325,11 +338,11 @@ function pintarDatos() {
 
 // Cambia datos de la nota abierta (etiquetas, acceso, recordatorio, libreta).
 const ponerDatos = intentar(async (cambios) => {
-  if (!estado.nota || !(await guardar())) return;
+  const { nota } = estado;
+  if (!nota || !(await guardar())) return false;
   await enFila(async () => {
-    const { nota } = estado;
-    if (!nota) return;
     const nueva = await api(rutaNota(nota.id), { method: 'PATCH', json: { ...cambios, version: nota.version } });
+    if (estado.nota !== nota) return; // ya se abrió otra
     if (nueva.id !== nota.id) mostrarNota(nueva);
     else {
       Object.assign(nota, nueva);
@@ -337,10 +350,13 @@ const ponerDatos = intentar(async (cambios) => {
     }
   });
   await refrescar();
+  return true;
 });
 const mover = intentar(async (id, libreta) => {
-  if (id === estado.nota?.id) await ponerDatos({ libreta });
-  else {
+  if (id.split('/')[0] === libreta) return;
+  if (id === estado.nota?.id) {
+    if (!(await ponerDatos({ libreta }))) return;
+  } else {
     await api(rutaNota(id), { method: 'PATCH', json: { libreta } });
     await recargarAbierta(); // la nota abierta puede enlazar a la que se movió
   }
@@ -596,7 +612,12 @@ $('recordatorio').onclick = async () => {
 };
 $('usar-disco').onclick = intentar(async () => mostrarNota(await api(rutaNota(estado.nota.id))));
 $('usar-mia').onclick = () => guardar({ forzar: true });
-$('titulo').oninput = () => { ajustarAltura(); alEditar(); };
+$('titulo').onblur = () => { if (estado.nota && !$('titulo').value.trim()) { $('titulo').value = estado.nota.titulo; ajustarAltura(); } };
+$('titulo').oninput = () => {
+  if (/\n/.test($('titulo').value)) $('titulo').value = $('titulo').value.replace(/\s*\n\s*/g, ' ');
+  ajustarAltura();
+  alEditar();
+};
 $('titulo').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); enfocar(); } };
 let relojBusqueda;
 $('buscar').oninput = () => { clearTimeout(relojBusqueda); relojBusqueda = setTimeout(intentar(() => refrescar()), 120); };
@@ -629,7 +650,14 @@ async function recargarAbierta() {
   await refrescar();
   const { nota } = estado;
   if (!nota || hayCambios()) return;
-  const nueva = await api(rutaNota(nota.id));
+  const nueva = await api(rutaNota(nota.id)).catch((e) => {
+    if (e.estado !== 404) throw e;
+    return null;
+  });
+  if (!nueva) {
+    if (estado.nota === nota && !hayCambios() && await cerrarNota()) avisar(t('notaYaNo'));
+    return;
+  }
   if (estado.nota === nota && nueva.version !== nota.version && !hayCambios()) mostrarNota(nueva, { markdown: enMarkdown() });
 }
 addEventListener('focus', intentar(recargarAbierta));

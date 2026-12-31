@@ -11,17 +11,19 @@ const TAMANOS = ['13px', '20px', '26px', '34px'];
 let editor = null;
 let actual = null; // { id, libreta, inicial, alEditar, abrirNota }
 let modoMd = false;
+let tocado = false; // las herramientas de tabla esperan a que se empiece a editar
 
 export const enMarkdown = () => modoMd;
 export const leerCuerpo = () => (modoMd ? $('markdown').value : aMarkdown(editor.getHTML(), actual.libreta));
 // Lo que había al abrir, pasado por el mismo conversor: abrir una nota no cuenta como cambio.
 export const sinCambios = () => leerCuerpo() === actual.inicial;
 export const marcarGuardado = (cuerpo) => { actual.inicial = cuerpo; };
+export const cambiarId = (id) => { actual.id = id; };
 export const enfocar = () => (modoMd ? $('markdown').focus() : editor?.commands.focus('start'));
 
 export function cerrarEditor() {
   cerrarBarra();
-  $('copiar-codigo').hidden = true;
+  $('copiar-codigo').hidden = $('barra-tabla').hidden = true;
   editor?.destroy();
   editor = null;
   actual = null;
@@ -42,6 +44,7 @@ export function abrirEditor(nota, cuerpo, { alEditar, abrirNota, markdown = fals
     actual.inicial = $('markdown').value;
     return;
   }
+  tocado = false;
   editor = new Editor({
     element: $('contenido'),
     extensions: [...extensiones, Placeholder.configure({ placeholder: () => t('pistaBarra') })],
@@ -54,6 +57,7 @@ export function abrirEditor(nota, cuerpo, { alEditar, abrirNota, markdown = fals
       handleDOMEvents: { click: (_, e) => abrirEnlace(e) },
     },
     onUpdate: () => { alEditar(); revisarBarra(); },
+    onFocus: () => { tocado = true; pintarEstado(); },
     onSelectionUpdate: () => revisarBarra(),
     onTransaction: () => pintarEstado(),
   });
@@ -192,8 +196,9 @@ export function pintarBarra() {
         ['superindice', () => c().toggleSuperscript().run()], ['subindice', () => c().toggleSubscript().run()],
         ['limpiar', () => c().unsetAllMarks().clearNodes().run()],
       ].map(([n, hacer]) => opcionMenu(n, t(n), hacer)))], 'mas')),
-    grupoTabla,
   );
+  $('barra-tabla').replaceChildren(...grupoTabla.childNodes);
+  grupoTabla = $('barra-tabla');
   pintarEstado();
 }
 
@@ -203,7 +208,7 @@ function pintarEstado() {
   elegirBloque.value = String(Math.max(0, BLOQUES.findIndex(([, , a]) => a && editor.isActive(...a))));
   const tamano = editor.getAttributes('textStyle').fontSize ?? '';
   elegirTamano.value = TAMANOS.includes(tamano) ? tamano : '';
-  grupoTabla.hidden = !editor.isActive('table');
+  grupoTabla.hidden = !tocado || !editor.isActive('table');
 }
 
 // Menú que aparece al escribir "/" al comienzo de una línea.
