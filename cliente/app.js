@@ -517,6 +517,7 @@ function marcarPaleta() {
 
 let relojNube;
 let nube = {};
+let recibidos;
 async function mirarNube() {
   clearTimeout(relojNube);
   if (bloqueada()) {
@@ -527,10 +528,12 @@ async function mirarNube() {
   nube = await api('/api/sincronizar').catch(() => nube);
   if (!nube.disponible) return;
   pintarNube();
+  const llegaron = recibidos !== undefined && nube.recibidos !== recibidos;
+  recibidos = nube.recibidos;
+  if (llegaron) recargarAbierta().catch(() => {}); // cambios del otro equipo
   if (nube.estado === 'al-dia' && antes && antes !== 'al-dia') {
     $('nube').classList.add('lista');
     animarBuho(buhoChico, 'salta');
-    recargarAbierta().catch(() => {}); // pueden haber llegado cambios del otro equipo
   }
   relojNube = setTimeout(mirarNube, nube.estado === 'al-dia' ? 30_000 : nube.estado === 'error' ? 5000 : 500);
 }
@@ -668,7 +671,13 @@ async function recargarAbierta() {
   }
   if (estado.nota === nota && nueva.version !== nota.version && !hayCambios()) mostrarNota(nueva, { markdown: enMarkdown() });
 }
-addEventListener('focus', intentar(recargarAbierta));
+addEventListener('focus', intentar(async () => {
+  await recargarAbierta();
+  if (!nube.disponible || bloqueada()) return;
+  await api('/api/sincronizar?mirar=1', { method: 'POST' });
+  clearTimeout(relojNube);
+  relojNube = setTimeout(mirarNube, 5000);
+}));
 window.plumaGuardar = async () => (bloqueada() || (await guardar())) && !hayCambios();
 
 await cargarAjustes();

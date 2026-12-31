@@ -89,7 +89,8 @@ export function analizar(notas, nombres, adjuntos = {}) {
   };
   for (const grupo of agrupar(notas, (n) => n.plano.length >= 30 && normal(n.plano)).values()) copias(grupo);
   for (const grupo of agrupar(notas, (n) => tituloBase(n.titulo)).values()) {
-    if (grupo.length > 1) copias(grupo.filter((n) => grupo.some((o) => o !== n && producto(vector.get(n.id), vector.get(o.id)) > 0.9)));
+    // Un título que se repite tanto («Sin título») no dice nada.
+    if (grupo.length > 1 && grupo.length <= 30) copias(grupo.filter((n) => grupo.some((o) => o !== n && producto(vector.get(n.id), vector.get(o.id)) > 0.9)));
   }
 
   for (const n of notas) if (!n.plano && !n.indice.includes('](')) sugerir('vacia', n.id, [n]);

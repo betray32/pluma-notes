@@ -91,7 +91,8 @@ export function crearServidor(carpeta, { sincronizador = null, rutaPin = path.jo
     }
     if (operacion === 'GET /api/sincronizar') return json(sincronizador?.ver() ?? { disponible: false });
     if (operacion === 'POST /api/sincronizar') {
-      sincronizador?.ahora();
+      if (url.searchParams.has('mirar')) sincronizador?.mirar();
+      else sincronizador?.ahora();
       return json(sincronizador?.ver() ?? { disponible: false });
     }
 

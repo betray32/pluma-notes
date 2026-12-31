@@ -16,7 +16,8 @@ const hash = (t) => createHash('sha256').update(t).digest('hex').slice(0, 16);
 const ahora = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 const sello = () => new Date().toISOString().replace(/[:.]/g, '-');
 
-export function separar(texto) {
+export function separar(original) {
+  const texto = original.replace(/^\uFEFF/, ''); // el Bloc de notas puede agregar esta marca
   const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(texto);
   if (!m) return { campos: [], cuerpo: texto };
   return { campos: m[1].split(/\r?\n/), cuerpo: texto.slice(m[0].length).replace(/^\r?\n/, '') };
@@ -33,18 +34,30 @@ export function leerCampo(campos, nombre) {
   }
 }
 
+// Cuántas líneas siguen a un campo como parte de su valor (listas YAML de otros programas).
+const lineasDe = (campos, i) => {
+  let n = 0;
+  while (/^(\s+\S|- )/.test(campos[i + 1 + n] ?? '')) n++;
+  return n;
+};
+const sinComillas = (x) => x.trim().replace(/^(["'])(.*)\1$/, '$2');
 function leerLista(campos, nombre) {
+  const i = campos.findIndex((c) => c.startsWith(`${nombre}:`));
+  if (i < 0) return [];
+  const valor = campos[i].slice(nombre.length + 1).trim();
+  if (!valor) return campos.slice(i + 1, i + 1 + lineasDe(campos, i)).map((c) => sinComillas(c.replace(/^\s*-\s*/, ''))).filter(Boolean);
   try {
-    const valor = JSON.parse(campos.find((c) => c.startsWith(`${nombre}:`))?.slice(nombre.length + 1) ?? '[]');
-    return Array.isArray(valor) ? valor.map(String) : [];
+    const lista = JSON.parse(valor);
+    return Array.isArray(lista) ? lista.map(String) : [];
   } catch {
-    return [];
+    return /^\[.*\]$/.test(valor) ? valor.slice(1, -1).split(',').map(sinComillas).filter(Boolean) : [];
   }
 }
 
 // Un valor null quita el campo.
 function ponerCampo(campos, nombre, valor) {
   const i = campos.findIndex((c) => c.startsWith(`${nombre}:`));
+  if (i >= 0) campos.splice(i + 1, lineasDe(campos, i));
   if (valor === null) {
     if (i >= 0) campos.splice(i, 1);
   } else if (i < 0) campos.push(`${nombre}: ${valor}`);
@@ -100,6 +113,8 @@ export function nombreSeguro(texto) {
     .replace(/\s+/g, ' ')
     .replace(/^[. ]+/, '')
     .slice(0, 100)
+    .toWellFormed() // el corte puede partir un emoji
+    .replace(/\uFFFD+$/, '')
     .replace(/[. ]+$/, '');
   return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(limpio) ? `_${limpio}` : limpio;
 }

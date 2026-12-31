@@ -71,6 +71,24 @@ function posicion() {
 let ventana;
 let sincronizador;
 
+// Clic derecho: ortografía, cortar, copiar y pegar, en el idioma de la app.
+async function menuContextual(webContents, p) {
+  const es = await webContents.executeJavaScript('document.documentElement.lang').catch(() => '') === 'es';
+  const filas = [];
+  if (p.isEditable && p.misspelledWord) {
+    for (const x of p.dictionarySuggestions.slice(0, 5)) filas.push({ label: x, click: () => webContents.replaceMisspelling(x) });
+    if (!p.dictionarySuggestions.length) filas.push({ label: es ? 'Sin sugerencias' : 'No suggestions', enabled: false });
+    filas.push({ label: es ? 'Agregar al diccionario' : 'Add to dictionary', click: () => webContents.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
+  }
+  if (p.isEditable) filas.push({ role: 'cut', label: es ? 'Cortar' : 'Cut', enabled: p.editFlags.canCut });
+  if (p.isEditable || p.selectionText.trim()) filas.push({ role: 'copy', label: es ? 'Copiar' : 'Copy', enabled: p.editFlags.canCopy });
+  if (p.isEditable) {
+    filas.push({ role: 'paste', label: es ? 'Pegar' : 'Paste', enabled: p.editFlags.canPaste },
+      { role: 'pasteAndMatchStyle', label: es ? 'Pegar sin formato' : 'Paste without formatting', enabled: p.editFlags.canPaste });
+  }
+  if (filas.length) Menu.buildFromTemplate(filas).popup({ window: ventana });
+}
+
 async function abrir() {
   const carpeta = await carpetaDeNotas();
   if (!carpeta) return app.quit();
@@ -87,7 +105,11 @@ async function abrir() {
     ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#00000000', symbolColor: '#a0abdf', height: 38 } }),
     webPreferences: { preload: path.join(base, 'electron', 'puente.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
   });
-  ventana.once('ready-to-show', () => (argumento('pantalla') ? ventana.showInactive() : ventana.show()));
+  ventana.once('ready-to-show', () => {
+    if (argumento('pantalla')) return ventana.showInactive();
+    if (leerConfig().maximizada) ventana.maximize();
+    return ventana.show();
+  });
 
   const { webContents } = ventana;
   webContents.on('did-change-theme-color', (_, color) => {
@@ -96,11 +118,18 @@ async function abrir() {
     ventana.setTitleBarOverlay({ color: '#00000000', symbolColor: claro ? '#33302c' : '#c9d2f5', height: 38 });
   });
   webContents.session.setPermissionRequestHandler((_, permiso, responder) => responder(['clipboard-sanitized-write', 'notifications'].includes(permiso)));
+  // Sin efecto en macOS, que usa su propio corrector.
+  const idiomas = ['es', 'en-US'].filter((i) => webContents.session.availableSpellCheckerLanguages.includes(i));
+  if (idiomas.length) webContents.session.setSpellCheckerLanguages(idiomas);
+  webContents.on('context-menu', (_, p) => menuContextual(webContents, p));
   webContents.on('will-navigate', (e, url) => { if (new URL(url).origin !== origen) e.preventDefault(); });
   webContents.setWindowOpenHandler(({ url }) => {
     const { protocol, origin, pathname } = new URL(url);
     if (origin === origen && pathname.startsWith('/archivos/')) {
-      const archivo = path.resolve(carpeta, ...decodeURIComponent(pathname.slice('/archivos/'.length)).split('/'));
+      const ruta = pathname.slice('/archivos/'.length);
+      let partes = ruta;
+      try { partes = decodeURIComponent(ruta); } catch { /* un % suelto: la ruta no estaba codificada */ }
+      const archivo = path.resolve(carpeta, ...partes.split('/'));
       const relativa = path.relative(carpeta, archivo);
       if (!relativa.startsWith('..') && !path.isAbsolute(relativa) && fs.existsSync(archivo)) {
         // Los programas y scripts adjuntos no se ejecutan: se muestran en su carpeta.
@@ -134,7 +163,7 @@ async function cerrar(e) {
       return;
     }
   }
-  if (!argumento('pantalla') && !ventana.isMinimized()) guardarConfig({ ventana: ventana.getNormalBounds() });
+  if (!argumento('pantalla') && !ventana.isMinimized()) guardarConfig({ ventana: ventana.getNormalBounds(), maximizada: ventana.isMaximized() });
   ventana.hide();
   // Alcanza a subir lo último antes de salir; si no hay red, se sube la próxima vez.
   if (sincronizador) await Promise.race([sincronizador.terminar(), limite(15_000)]);

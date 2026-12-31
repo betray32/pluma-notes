@@ -490,3 +490,9 @@ label.fila { cursor: pointer; }
   .an-grupo li { flex-wrap: wrap; } .an-grupo li > button:not(.an-enlace, .icono) { max-width: 75%; order: 3; margin-left: 8px; } .an-grupo li > :first-child { flex-basis: 70%; }
 }
 @media (max-width: 700px) { #analisis { padding: 14px 12px 40px; } #analisis h1 { font-size: 22px; } }
+
+/* En ventanas angostas las pestañas de Configuración muestran solo el icono: el título ya está abajo */
+@media (max-width: 520px) {
+  #ajustes > nav { padding-right: 56px; overflow: hidden; } #ajustes > nav button { padding: 8px 13px; }
+  #ajustes > nav button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

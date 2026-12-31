@@ -100,6 +100,7 @@ export function resaltar(texto, busqueda) {
 
 // Muestra un formulario y devuelve sus valores, o null si se cancela.
 export function dialogo({ titulo, campos = [], boton, peligro }) {
+  cerrarMenus();
   const d = $('dialogo');
   return new Promise((resolver) => {
     let valor = null;
@@ -134,6 +135,7 @@ export function dialogo({ titulo, campos = [], boton, peligro }) {
 }
 
 let cerrarMenu = null;
+export const cerrarMenus = () => cerrarMenu?.();
 // Menú flotante junto a un elemento o un punto. Se cierra con Escape o al pulsar fuera.
 export function menu(ancla, contenido, { enfocar = true, clase = '' } = {}) {
   cerrarMenu?.();

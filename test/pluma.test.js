@@ -270,3 +270,25 @@ test('el analizador cuenta, compara y sugiere sin mostrar contenido', async (t) 
   const nada = await vacio.analisis();
   assert.deepEqual([nada.totales.notas, nada.sugerencias.length, nada.destacados.mayor, nada.tendencia.tramos.length], [0, 0, null, 0]);
 });
+
+/* ---------- Errores de la 1.2.0 ---------- */
+
+test('lee notas escritas con otros programas', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  await fs.mkdir(path.join(raiz, 'A'));
+  await fs.writeFile(path.join(raiz, 'A', 'bom.md'), '\uFEFF---\ntitulo: "Hola"\n---\n\ncuerpo\n');
+  const bom = await a.leer('A/bom.md');
+  assert.deepEqual([bom.titulo, bom.cuerpo], ['Hola', 'cuerpo\n']);
+  const ruta = path.join(raiz, 'A', 'yaml.md');
+  await fs.writeFile(ruta, '---\ntitulo: X\netiquetas:\n  - uno\n  - "dos"\ncreado: 2020-01-01\n---\n\nz\n');
+  assert.deepEqual((await a.leer('A/yaml.md')).etiquetas, ['uno', 'dos']);
+  await a.cambiar('A/yaml.md', { etiquetas: ['uno', 'tres'] });
+  assert.equal(await fs.readFile(ruta, 'utf8'), '---\ntitulo: X\netiquetas: ["uno","tres"]\ncreado: 2020-01-01\n---\n\nz\n');
+});
+
+test('un título largo no parte un emoji', async (t) => {
+  const [a] = await almacenNuevo(t);
+  const n = await a.crear({ libreta: 'A', titulo: `${'x'.repeat(99)}😀 fin` });
+  assert.equal((await a.listar()).notas[0].id, n.id);
+  assert.equal(n.id, `A/${'x'.repeat(99)}.md`);
+});

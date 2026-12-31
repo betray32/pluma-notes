@@ -1,7 +1,7 @@
 import { crearBuho } from './buho.js';
 import { ajustes } from './ajustes.js';
 import { t } from './i18n.js';
-import { $, api, avisar, cuandoSeBloquee, el, icono, sinMovimiento } from './util.js';
+import { $, api, avisar, cerrarMenus, cuandoSeBloquee, el, icono, sinMovimiento } from './util.js';
 
 export const MAXIMO = 8;
 export const pin = { activo: false, largo: 0, archivo: '' };
@@ -148,6 +148,7 @@ export function pedirPin({ titulo, texto, largo = 0, cancelar = true, espera = 0
 export function desbloquear() {
   abriendo ??= (async () => {
     document.body.classList.add('bloqueada');
+    cerrarMenus();
     avisar(''); // un aviso podría mostrar el título de una nota
     for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'bloqueo') d.close();
     try {

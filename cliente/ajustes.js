@@ -1,6 +1,6 @@
 import { bloquear, pin, ponerPin, quitarPin } from './bloqueo.js';
 import { idiomaActual, t, traducir } from './i18n.js';
-import { $, api, avisar, el, icono, intentar, sinMovimiento } from './util.js';
+import { $, api, avisar, cerrarMenus, el, icono, intentar, sinMovimiento } from './util.js';
 
 // Los colores están en estilo.css; aquí van los nombres y la muestra.
 export const TEMAS = [
@@ -115,6 +115,7 @@ const GRUPOS_ATAJOS = {
 let seccion = 'general';
 export function abrirAjustes(cual = seccion) {
   seccion = cual;
+  cerrarMenus();
   if (!$('ajustes').open) $('ajustes').showModal();
   pintarAjustes();
 }

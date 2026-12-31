@@ -52,7 +52,7 @@ export function abrirEditor(nota, cuerpo, { alEditar, abrirNota, markdown = fals
     editorProps: {
       attributes: { 'aria-label': t('notas'), role: 'textbox', 'aria-multiline': 'true' },
       handleKeyDown: (_, e) => teclaBarra(e),
-      handlePaste: (_, e) => recibirArchivos(e.clipboardData?.files, e),
+      handlePaste: (_, e) => !traeTexto(e.clipboardData) && recibirArchivos(e.clipboardData?.files, e),
       handleDrop: (_, e) => recibirArchivos(e.dataTransfer?.files, e),
       handleDOMEvents: { click: (_, e) => abrirEnlace(e) },
     },
@@ -90,10 +90,19 @@ function abrirEnlace(e) {
   if (!a) return false;
   e.preventDefault();
   const href = a.getAttribute('href');
-  if (/^\/archivos\/[^/]+\/[^/]+\.md$/i.test(href)) actual.abrirNota(decodeURIComponent(href.slice('/archivos/'.length)));
+  if (/^\/archivos\/[^/]+\/[^/]+\.md$/i.test(href)) {
+    // Un % suelto no es una ruta codificada: se usa tal cual.
+    const ruta = href.slice('/archivos/'.length);
+    let id = ruta;
+    try { id = decodeURIComponent(ruta); } catch { /* queda como está */ }
+    actual.abrirNota(id);
+  }
   else if (/^(https?:|mailto:|\/archivos\/)/i.test(href)) window.open(href, '_blank', 'noopener');
   return true;
 }
+
+// Excel y Word copian el texto y además una foto de él: se pega el texto.
+const traeTexto = (d) => Boolean(d && new DOMParser().parseFromString(d.getData('text/html'), 'text/html').body.textContent.trim());
 
 function recibirArchivos(archivos, e) {
   if (!archivos?.length) return false;
