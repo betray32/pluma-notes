@@ -5,7 +5,7 @@ import { animarBuho, crearBuho } from './buho.js';
 import { abrirEditor, cambiarId, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
 import { fechaLarga, fechaMedia, fechaMes, t } from './i18n.js';
 import { pintarMosaico } from './mosaico.js';
-import { $, api, avisar, cerrarMenus, dialogo, el, icono, intentar, menu, normalizar, opcionMenu, ponerIconos, resaltar, sinMovimiento } from './util.js';
+import { $, api, avisar, avisarNube, cerrarMenus, dialogo, el, icono, intentar, menu, normalizar, opcionMenu, ponerIconos, resaltar, sinMovimiento } from './util.js';
 
 const estado = {
   vista: { tipo: 'todas' }, todas: [], libretas: [], etiquetas: [], visibles: [],
@@ -551,7 +551,11 @@ function marcarPaleta() {
 
 let relojNube;
 let nube = {};
-let recibidos;
+let recibidos = 0;
+let enviados = 0;
+let ultimaSubida = -Infinity; // cuándo se avisó, para no repetirlo mientras se escribe
+let pedida = false; // se tocó la nube para sincronizar ahora
+const avisadas = new Map(); // nota -> cuándo se avisó, para no repetir mientras se escribe en el otro equipo
 async function mirarNube() {
   clearTimeout(relojNube);
   if (bloqueada()) {
@@ -562,14 +566,37 @@ async function mirarNube() {
   nube = await api('/api/sincronizar').catch(() => nube);
   if (!nube.disponible) return;
   pintarNube();
-  const llegaron = recibidos !== undefined && nube.recibidos !== recibidos;
-  recibidos = nube.recibidos;
-  if (llegaron) recargarAbierta().catch(() => {}); // cambios del otro equipo
+  if (nube.recibidos !== recibidos) {
+    const lotes = (nube.llegadas ?? []).filter((l) => l.n > recibidos);
+    recibidos = nube.recibidos;
+    recargarAbierta().then(() => avisarLlegadas(lotes)).catch(() => {});
+  }
+  const subio = nube.enviados !== enviados;
+  enviados = nube.enviados;
+  if (subio && !$('aviso-nube').matches('.nubeBaja:popover-open') && (pedida || Date.now() - ultimaSubida > 60_000)) {
+    ultimaSubida = Date.now();
+    avisarNube('nubeSube', t('nubeSubido'));
+  } else if (pedida && !subio && nube.estado === 'al-dia' && !$('aviso-nube').matches(':popover-open')) avisarNube('nubeLista', t('nubeNadaNuevo'));
+  if (['al-dia', 'error'].includes(nube.estado)) pedida = false;
   if (nube.estado === 'al-dia' && antes && antes !== 'al-dia') {
     $('nube').classList.add('lista');
     animarBuho(buhoChico, 'salta');
   }
-  relojNube = setTimeout(mirarNube, nube.estado === 'al-dia' ? 30_000 : nube.estado === 'error' ? 5000 : 500);
+  relojNube = setTimeout(mirarNube, nube.estado === 'al-dia' ? 5000 : nube.estado === 'error' ? 5000 : 500);
+}
+// Cuenta qué notas llegaron del otro equipo. Las nuevas también avisan fuera de la ventana.
+function avisarLlegadas(lotes) {
+  const existe = (id) => estado.todas.find((n) => n.id === id);
+  const sinAvisar = (id) => !(Date.now() - avisadas.get(id) < 600_000);
+  const nuevas = [...new Set(lotes.flatMap((l) => l.nuevas))].filter((id) => existe(id) && sinAvisar(id));
+  const todas = [...new Set([...nuevas, ...lotes.flatMap((l) => l.cambiadas)])].filter((id) => existe(id) && sinAvisar(id));
+  if (!todas.length) return;
+  for (const id of todas) avisadas.set(id, Date.now());
+  const texto = todas.length > 1 ? t(nuevas.length === todas.length ? 'llegaronNotas' : 'cambiaronNotas', todas.length)
+    : t(nuevas.length ? 'llegoNota' : 'cambioNota', existe(todas[0]).titulo);
+  const ver = () => (todas.length === 1 ? abrir(todas[0]) : irA({ tipo: 'todas' }));
+  avisarNube('nubeBaja', texto, { texto: t('ver'), hacer: ver });
+  if (nuevas.length && !document.hasFocus()) notificar(texto, ver);
 }
 function pintarNube() {
   if (!nube.disponible) return;
@@ -577,17 +604,21 @@ function pintarNube() {
   if (nube.estado !== 'al-dia') $('nube').classList.remove('lista');
   $('nube').dataset.estado = nube.estado;
   $('nube-texto').textContent = t({ 'al-dia': 'nubeAlDia', subiendo: 'nubeSubiendo', pendiente: 'nubePendiente' }[nube.estado] ?? (nube.detalle === 'conflicto' ? 'nubeConflicto' : 'nubeConexion'));
-  $('nube').title = $('nube-texto').textContent; // con el panel plegado solo se ve el ícono
+  $('nube').title = `${$('nube-texto').textContent}\n${t('nubeTocar')}`; // con el panel plegado solo se ve el ícono
 }
 document.addEventListener('pluma-cambio', () => { if (nube.disponible) mirarNube(); });
 $('nube').onclick = intentar(async () => {
   if (nube.estado === 'error') avisar(t(nube.detalle === 'conflicto' ? 'nubeAyudaConflicto' : 'nubeAyuda'));
+  pedida = nube.estado !== 'error';
   await api('/api/sincronizar', { method: 'POST' });
   await mirarNube();
 });
 
 /* ---------- Recordatorios ---------- */
 
+function notificar(texto, ver) {
+  if (window.pluma) new Notification('Pluma Notes', { body: texto, icon: '/icono.png' }).onclick = () => { window.focus(); ver(); };
+}
 // Avisa una vez por día y nota: dentro de la app y con una notificación del sistema.
 function revisarRecordatorios() {
   if (bloqueada()) return; // no se muestran títulos con la app bloqueada
@@ -599,8 +630,8 @@ function revisarRecordatorios() {
   localStorage.setItem('pluma-avisos', JSON.stringify([hoy, ...ya, ...pendientes.map((n) => n.id)]));
   const texto = pendientes.length === 1 ? t('recordatorioHoy', pendientes[0].titulo) : t('recordatoriosHoy', pendientes.length);
   const ver = () => (pendientes.length === 1 ? abrir(pendientes[0].id) : irA({ tipo: 'calendario' }));
-  avisar(texto, { texto: t('verRecordatorios'), hacer: ver });
-  if (window.pluma) new Notification('Pluma Notes', { body: texto, icon: '/icono.png' }).onclick = () => { window.focus(); ver(); };
+  avisar(texto, { texto: t('ver'), hacer: ver });
+  notificar(texto, ver);
 }
 
 /* ---------- Arranque ---------- */

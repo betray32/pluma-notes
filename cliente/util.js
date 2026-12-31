@@ -1,5 +1,5 @@
 import {
-  Baseline, Bell, Bold, Calendar, CalendarHeart, ChevronLeft, ChevronRight, Code, Copy, Delete, Folder, Info, Keyboard, LockKeyhole, ShieldCheck, SlidersHorizontal, Columns3, createElement, Ellipsis, Eraser, FileCode, Focus,
+  Baseline, Bell, Bold, Calendar, CalendarHeart, ChevronLeft, ChevronRight, CloudCheck, CloudDownload, CloudUpload, Code, Copy, Delete, Folder, Info, Keyboard, LockKeyhole, ShieldCheck, SlidersHorizontal, Columns3, createElement, Ellipsis, Eraser, FileCode, Focus,
   Heading1, Heading2, Heading3, Highlighter, Image, Italic, Link, List, ListChecks, ListOrdered, LayoutGrid, Menu, Minus, PanelLeft, Notebook, NotebookText, Palette,
   Pilcrow, Plus, Quote, Redo2, Rows3, Search, Settings, SquareCode, SquarePen, Star, Strikethrough, Subscript, Superscript, Table, TableColumnsSplit, TableRowsSplit, Tag, Trash2, ScanSearch, FolderInput,
   Underline, Undo2, X,
@@ -7,7 +7,7 @@ import {
 import { t } from './i18n.js';
 
 const ICONOS = {
-  panel: PanelLeft, mosaico: LayoutGrid, analizar: ScanSearch, mover: FolderInput, copiar: Copy, candado: LockKeyhole, borrarNumero: Delete, carpeta: Folder, general: SlidersHorizontal, apariencia: Palette, seguridad: ShieldCheck, atajos: Keyboard, acerca: Info,
+  nubeSube: CloudUpload, nubeBaja: CloudDownload, nubeLista: CloudCheck, panel: PanelLeft, mosaico: LayoutGrid, analizar: ScanSearch, mover: FolderInput, copiar: Copy, candado: LockKeyhole, borrarNumero: Delete, carpeta: Folder, general: SlidersHorizontal, apariencia: Palette, seguridad: ShieldCheck, atajos: Keyboard, acerca: Info,
   color: Baseline, campana: Bell, negrita: Bold, calendario: Calendar, diario: CalendarHeart, volver: ChevronLeft, siguiente: ChevronRight, codigo: Code,
   columnaMas: Columns3, mas: Ellipsis, limpiar: Eraser, markdown: FileCode, concentrar: Focus, titulo1: Heading1, titulo2: Heading2, titulo3: Heading3,
   resaltar: Highlighter, imagen: Image, cursiva: Italic, enlace: Link, vinetas: List, tareas: ListChecks, numeros: ListOrdered, menu: Menu,
@@ -64,6 +64,18 @@ export function avisar(texto, accion) {
   $('aviso').showPopover();
   clearTimeout(relojAviso);
   relojAviso = setTimeout(() => { $('aviso').replaceChildren(); $('aviso').hidePopover(); }, accion ? 8000 : 4000);
+}
+// Tarjeta chica de la sincronización: 'nubeSube', 'nubeBaja' o 'nubeLista'. No tapa los avisos con botón Deshacer.
+let relojTarjeta;
+export function avisarNube(tipo, texto, accion) {
+  const cerrar = () => { if ($('aviso-nube').matches(':popover-open')) $('aviso-nube').hidePopover(); };
+  cerrar();
+  $('aviso-nube').className = tipo;
+  $('aviso-nube').replaceChildren(el('span', { className: 'insignia' }, icono(tipo)), el('span', { className: 'dicho', textContent: texto }),
+    ...(accion ? [el('button', { type: 'button', textContent: accion.texto, onclick: () => { cerrar(); accion.hacer(); } })] : []));
+  $('aviso-nube').showPopover();
+  clearTimeout(relojTarjeta);
+  relojTarjeta = setTimeout(cerrar, accion ? 9000 : 2600);
 }
 export const intentar = (f) => async (...a) => {
   try {

@@ -533,3 +533,17 @@ label.fila { cursor: pointer; }
   .en-mosaico { grid-template-columns: 276px 0 minmax(0, 1fr); } .en-mosaico.sin-lateral { grid-template-columns: var(--tira) 0 minmax(0, 1fr); } .en-mosaico #lista { visibility: hidden; border: 0; }
 }
 @media (max-width: 700px) { #mosaico { padding: 14px 12px 40px; } #mosaico h1 { font-size: 22px; } #mo-mesa { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .mo-abrir { padding-left: 26px; } .mo-abrir strong { font-size: 16px; font-stretch: 90%; } }
+
+/* Tarjeta de sincronización: aparece sobre el búho, con una flecha que sube o baja */
+#aviso-nube { margin: 0; inset: auto 22px 122px auto; padding: 10px 14px 10px 10px; max-width: min(340px, calc(100vw - 32px)); border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--tinta); box-shadow: 0 12px 34px rgb(0 0 0 / .28); font-size: 14px; overflow: hidden; }
+#aviso-nube:popover-open { display: flex; align-items: center; gap: 11px; animation: tarjeta-nube .38s cubic-bezier(.2, .9, .3, 1.2); }
+#aviso-nube .insignia { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento); overflow: hidden; }
+#aviso-nube svg { width: 19px; height: 19px; }
+#aviso-nube .dicho { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#aviso-nube button { flex: none; padding: 4px 12px; }
+#aviso-nube.nubeSube svg { animation: flecha-nube .7s .12s cubic-bezier(.2, .8, .3, 1) backwards; }
+#aviso-nube.nubeBaja svg { animation: flecha-nube .7s .12s cubic-bezier(.2, .8, .3, 1) 2 backwards; --desde: -26px; }
+#aviso-nube.nubeLista svg { animation: salta .6s; }
+@keyframes tarjeta-nube { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+@keyframes flecha-nube { from { opacity: 0; transform: translateY(var(--desde, 26px)); } }
+@media (max-width: 700px) { #aviso-nube { inset: auto 16px 84px auto; } }

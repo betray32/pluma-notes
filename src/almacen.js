@@ -226,7 +226,7 @@ export function crearAlmacen(carpeta) {
     const notas = await todas();
     const conteo = Object.fromEntries((await libretas()).map((l) => [l, 0]));
     for (const n of notas) conteo[n.libreta]++;
-    const porEtiqueta = {};
+    const porEtiqueta = Object.create(null); // sin esto, «constructor» no se cuenta bien
     for (const n of notas) for (const e of n.etiquetas) porEtiqueta[e] = (porEtiqueta[e] ?? 0) + 1;
     const ordenar = (conteos) => Object.entries(conteos)
       .map(([nombre, cantidad]) => ({ nombre, cantidad }))
