@@ -307,3 +307,13 @@ test('un archivo de PIN dañado deja la app bloqueada, no abierta', async (t) =>
     await assert.rejects(pin.poner('', '1234'), /archivo del PIN/);
   }
 });
+
+test('busca también por el nombre de la libreta', async (t) => {
+  const [a] = await almacenNuevo(t);
+  const una = await a.crear({ libreta: 'Música y Arte', titulo: 'Piano', cuerpo: 'escalas' });
+  await a.crear({ libreta: 'Cocina', titulo: 'Pan', cuerpo: 'harina' });
+  for (const q of ['musica', 'ARTE', 'musica escalas', 'piano arte']) {
+    assert.deepEqual((await a.listar({ q })).notas.map((n) => n.id), [una.id], q);
+  }
+  assert.equal((await a.listar({ q: 'musica harina' })).notas.length, 0);
+});

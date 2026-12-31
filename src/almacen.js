@@ -231,7 +231,7 @@ export function crearAlmacen(carpeta) {
       etiquetas: ordenar(porEtiqueta),
       notas: notas
         .filter((n) => (!libreta || n.libreta === libreta)
-          && (!etiqueta || n.etiquetas.includes(etiqueta)) && palabras.every((p) => n.indice.includes(p)))
+          && (!etiqueta || n.etiquetas.includes(etiqueta)) && palabras.every((p) => n.indice.includes(p) || normalizar(n.libreta).includes(p)))
         .sort((a, b) => b.actualizado.localeCompare(a.actualizado))
         .map((n) => ({
           id: n.id, libreta: n.libreta, titulo: n.titulo, creado: n.creado, etiquetas: n.etiquetas,

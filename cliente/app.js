@@ -139,7 +139,7 @@ function tarjeta(n, i, q) {
   el('strong', {}, ...resaltar(n.titulo, q)),
   n.privada ? el('span', { className: 'extracto oculto' }, icono('candado'), t('contenidoOculto')) : n.extracto ? el('span', { className: 'extracto' }, ...resaltar(n.extracto, q)) : null,
   n.imagen ? el('img', { src: `/archivos/${encodeURIComponent(n.libreta)}/${n.imagen}`, alt: '', loading: 'lazy', draggable: false, onerror: (e) => e.target.remove() }) : null,
-  el('small', {}, el('span', { className: 'punto' }), el('span', { textContent: n.libreta }), el('span', { textContent: fechaMedia(new Date(ajustes.orden === 'creado' ? n.creado || n.actualizado : n.actualizado)) }),
+  el('small', {}, el('span', { className: 'punto' }), el('span', {}, ...resaltar(n.libreta, q)), el('span', { textContent: fechaMedia(new Date(ajustes.orden === 'creado' ? n.creado || n.actualizado : n.actualizado)) }),
     n.tareas.total ? el('span', { className: 'progreso', textContent: `${n.tareas.hechas}/${n.tareas.total}` }) : null,
     n.acceso ? icono('estrella') : null, n.recordatorio ? icono('campana') : null));
   b.ondragstart = (e) => e.dataTransfer.setData('text/pluma', n.id);
