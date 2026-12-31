@@ -1,0 +1,55 @@
+<p align="center"><img src="docs/banner.svg" width="100%" alt="Pluma Notes: beautiful Markdown notes, on your own disk"></p>
+
+# Pluma Notes
+
+A desktop notes app for Windows and macOS. Every note is a plain Markdown file in a folder you choose: no account, no database, no lock-in.
+
+![Pluma Notes showing a note in the Electric blue theme](docs/screenshot.png)
+
+## Features
+
+- **Rich editor**: headings, text sizes, colors, highlights, checklists, tables, images, attachments and code blocks with syntax colors. Type `/` to insert.
+- **Notebooks, tags and shortcuts**: create, rename, move, drag and delete. Deleted notes go to a trash you can restore from.
+- **Search and command palette**: finds text in every note, with or without accents. Open it with `Ctrl+K` or `⌘K`.
+- **Calendar, daily note and reminders**: see what you wrote each day and get notified when a note is due.
+- **11 themes**, animations you can turn off, and a focus mode.
+- **Keyboard shortcuts** you can change in Settings.
+- **English and Spanish**, switchable at any time.
+- **Careful with your files**: each edit keeps a previous version, and Pluma warns you if another program changed the note. Notes tagged `credentials` hide their preview in lists.
+
+## Run it
+
+Requires [Node.js](https://nodejs.org) 20 or later.
+
+```bash
+npm install
+npm start
+```
+
+Pluma opens with sample notes in `Documents/Pluma`. Pick another folder in **Settings → General**.
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Builds the interface and opens the app |
+| `npm run web` | Serves the app at `http://localhost:4321` |
+| `npm test` | Runs the tests |
+| `npm run dist` | Builds the installer for your system into `release/` |
+
+## How notes are stored
+
+```
+My notes/
+  Recipes/
+    Country bread.md
+    adjuntos/          attachments
+  .historial/          previous versions
+  .papelera/           trash
+```
+
+## How it works
+
+A small Node.js server with no framework reads and writes the files, and Electron shows the interface. The server only listens on `127.0.0.1`, rejects requests from other sites, and blocks paths outside your notes folder. The interface is plain JavaScript with [TipTap](https://tiptap.dev), bundled by [esbuild](https://esbuild.github.io).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04062a">
+  <title>Pluma Notes</title>
+  <link rel="icon" href="/icono.png">
+  <script src="/tema.js"></script>
+  <link rel="stylesheet" href="/estilo.css">
+  <script type="module" src="/dist/app.js"></script>
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <img src="/buho.webp" alt="" width="230" height="230">
+    <div class="firma"><span>Pluma</span><svg viewBox="0 0 260 24"><path d="M6 15C52 3 88 21 130 12s84-6 124 1" pathLength="1"/></svg></div>
+  </div>
+  <aside id="lateral">
+    <div class="marca"><img src="/icono.png" alt="" width="40" height="40"><span>Pluma</span></div>
+    <button id="nueva" class="principal"><i data-icono="nueva"></i><span data-t="nuevaNota"></span></button>
+    <nav id="navegacion" data-t-aria="navegacion"></nav>
+    <div class="pie">
+      <button id="nube" hidden><span class="aro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.6"/></svg></span><span id="nube-texto" role="status"></span></button>
+      <button id="abrir-temas"><i data-icono="tema"></i><span data-t="temas"></span></button>
+      <button id="abrir-ajustes"><i data-icono="ajustes"></i><span data-t="ajustes"></span></button>
+    </div>
+  </aside>
+  <section id="lista" data-t-aria="notas">
+    <header>
+      <div class="titulo-lista">
+        <button id="menu" class="icono" data-t-aria="navegacion"><i data-icono="menu"></i></button>
+        <h2 id="titulo-vista"></h2>
+        <button id="opciones-vista" class="icono" data-t-aria="opcionesLibreta" hidden><i data-icono="mas"></i></button>
+        <select id="orden" data-t-aria="ordenar"></select>
+      </div>
+      <label class="busqueda"><i data-icono="buscar"></i><input id="buscar" type="search" autocomplete="off" data-t-ph="buscarNotas" data-t-aria="buscarNotas"><kbd id="tecla-buscar"></kbd></label>
+      <p id="resumen" aria-live="polite"></p>
+    </header>
+    <div id="notas"></div>
+  </section>
+  <main id="principal">
+    <section id="vacio">
+      <div id="buho-grande"></div>
+      <h1 id="saludo"></h1>
+      <p data-t="saludoTexto"></p>
+      <div class="inicio">
+        <button data-accion="nueva"><i data-icono="nueva"></i><span data-t="nuevaNota"></span></button>
+        <button data-accion="diario"><i data-icono="diario"></i><span data-t="notaDelDia"></span></button>
+        <button data-accion="paleta"><i data-icono="buscar"></i><span data-t="buscarTodo"></span></button>
+      </div>
+    </section>
+    <section id="calendario" hidden></section>
+    <article id="nota" hidden>
+      <header class="cabecera">
+        <button id="volver" class="icono" data-t-aria="volver"><i data-icono="volver"></i></button>
+        <button id="libreta-nota" class="ficha" data-t-title="moverNota"><i data-icono="libreta"></i><span></span></button>
+        <span id="estado" role="status"></span>
+        <span class="hueco"></span>
+        <button id="acceso" class="icono" data-t-aria="accesoDirecto" data-t-title="accesoDirecto"><i data-icono="estrella"></i></button>
+        <button id="recordatorio" class="icono" data-t-aria="recordatorio" data-t-title="recordatorio"><i data-icono="campana"></i></button>
+        <button id="modo-md" class="icono" data-t-aria="modoMarkdown" data-t-title="modoMarkdown"><i data-icono="markdown"></i></button>
+        <button id="concentrar" class="icono" data-t-aria="concentracion" data-t-title="concentracion"><i data-icono="concentrar"></i></button>
+        <button id="borrar" class="icono" data-t-aria="borrarNota" data-t-title="borrarNota"><i data-icono="papelera"></i></button>
+      </header>
+      <div id="barra" role="toolbar" data-t-aria="formato"></div>
+      <div id="conflicto" class="aviso-nota" hidden>
+        <span data-t="conflicto"></span>
+        <button id="usar-disco" data-t="usarDisco"></button><button id="usar-mia" data-t="usarMia"></button>
+      </div>
+      <div id="solo-md" class="aviso-nota" hidden><span data-t="soloMd"></span></div>
+      <div id="hoja">
+        <textarea id="titulo" rows="1" data-t-ph="sinTitulo" data-t-aria="titulo"></textarea>
+        <div id="etiquetas"></div>
+        <div id="contenido"></div>
+        <button id="copiar-codigo" class="icono" type="button" data-t-aria="copiarCodigo" data-t-title="copiarCodigo" hidden><i data-icono="copiar"></i></button>
+        <textarea id="markdown" data-t-aria="modoMarkdown" spellcheck="true" hidden></textarea>
+      </div>
+      <footer id="datos"></footer>
+    </article>
+    <div id="buho-chico" aria-hidden="true"></div>
+  </main>
+  <dialog id="paleta"><label class="busqueda"><i data-icono="buscar"></i><input id="paleta-texto" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="paleta-lista" data-t-ph="paletaPista" data-t-aria="buscarTodo"></label><div id="paleta-lista" role="listbox"></div></dialog>
+  <dialog id="ajustes"></dialog>
+  <dialog id="dialogo"></dialog>
+  <div id="menu-flotante" role="menu" hidden></div>
+  <div id="aviso" role="status"></div>
+</body>
+</html>

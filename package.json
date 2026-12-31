@@ -1,0 +1,77 @@
+{
+  "name": "pluma-notes",
+  "version": "1.0.0",
+  "description": "Beautiful Markdown notes, on your own disk.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/construir.js && electron .",
+    "web": "node src/servidor.js",
+    "test": "node --test",
+    "dist": "node src/construir.js && electron-builder --publish never"
+  },
+  "main": "electron/principal.js",
+  "author": "betray32",
+  "devDependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.2",
+    "@tiptap/core": "^3.35.4",
+    "@tiptap/extension-code-block-lowlight": "^3.35.4",
+    "@tiptap/extension-highlight": "^3.35.4",
+    "@tiptap/extension-image": "^3.35.4",
+    "@tiptap/extension-list": "^3.35.4",
+    "@tiptap/extension-subscript": "^3.35.4",
+    "@tiptap/extension-superscript": "^3.35.4",
+    "@tiptap/extension-table": "^3.35.4",
+    "@tiptap/extension-text-style": "^3.35.4",
+    "@tiptap/extensions": "^3.35.4",
+    "@tiptap/pm": "^3.35.4",
+    "@tiptap/starter-kit": "^3.35.4",
+    "dompurify": "^3.5.3",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lowlight": "^3.3.0",
+    "lucide": "^1.98.0",
+    "marked": "^18.4.5",
+    "turndown": "^7.2.5"
+  },
+  "build": {
+    "appId": "com.betray32.pluma",
+    "productName": "Pluma Notes",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "src/**",
+      "public/**",
+      "ejemplos/**",
+      "package.json",
+      "LICENSE",
+      "!src/construir.js"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "PlumaNotes-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "artifactName": "PlumaNotes-${version}-mac-${arch}.${ext}"
+    }
+  }
+}

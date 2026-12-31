@@ -1,0 +1,479 @@
+// Lee y escribe notas: cada carpeta es una libreta y cada .md es una nota.
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+export class ErrorPluma extends Error {
+  constructor(estado, mensaje) {
+    super(mensaje);
+    this.estado = estado;
+  }
+}
+
+const normalizar = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const hash = (t) => createHash('sha256').update(t).digest('hex').slice(0, 16);
+const ahora = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+const sello = () => new Date().toISOString().replace(/[:.]/g, '-');
+
+export function separar(texto) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(texto);
+  if (!m) return { campos: [], cuerpo: texto };
+  return { campos: m[1].split(/\r?\n/), cuerpo: texto.slice(m[0].length).replace(/^\r?\n/, '') };
+}
+
+export function leerCampo(campos, nombre) {
+  const linea = campos.find((c) => c.startsWith(`${nombre}:`));
+  if (!linea) return '';
+  const valor = linea.slice(nombre.length + 1).trim();
+  try {
+    return String(JSON.parse(valor));
+  } catch {
+    return valor;
+  }
+}
+
+function leerLista(campos, nombre) {
+  try {
+    const valor = JSON.parse(campos.find((c) => c.startsWith(`${nombre}:`))?.slice(nombre.length + 1) ?? '[]');
+    return Array.isArray(valor) ? valor.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Un valor null quita el campo.
+function ponerCampo(campos, nombre, valor) {
+  const i = campos.findIndex((c) => c.startsWith(`${nombre}:`));
+  if (valor === null) {
+    if (i >= 0) campos.splice(i, 1);
+  } else if (i < 0) campos.push(`${nombre}: ${valor}`);
+  else campos[i] = `${nombre}: ${valor}`;
+}
+
+const datosDe = (campos) => ({
+  creado: leerCampo(campos, 'creado'),
+  etiquetas: leerLista(campos, 'etiquetas'),
+  acceso: leerCampo(campos, 'acceso_directo') === 'true',
+  recordatorio: leerCampo(campos, 'recordatorio'),
+});
+
+// Las notas con estas etiquetas no muestran su contenido en las listas.
+const PRIVADAS = /^(credencial(es)?|contraseñas?|claves?|credentials?|passwords?)$/i;
+
+const codificar = (ruta) => ruta.split('/').map((p) => encodeURIComponent(p).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)).join('/');
+// Reescribe los enlaces a otras notas. `nueva` recibe "Libreta/nota.md" y devuelve el enlace nuevo, o nada para dejarlo.
+function cambiarEnlaces(cuerpo, libreta, nueva) {
+  return cuerpo.replace(/\]\(([^()\s:#]+\.md)\)/g, (todo, enlace) => {
+    try {
+      const enlazada = path.posix.join(libreta, decodeURIComponent(enlace));
+      const ruta = nueva(enlazada);
+      return ruta ? `](${codificar(ruta)})` : todo;
+    } catch {
+      return todo; // no es una ruta válida: queda como estaba
+    }
+  });
+}
+
+const SELLO = /\.\d{4}-\d\d-\d\dT[\d-]+Z-[0-9a-f]{4}\.md$/;
+const unir = (campos, cuerpo) => `---\n${campos.join('\n')}\n---\n\n${cuerpo}`;
+
+export function nombreSeguro(texto) {
+  const limpio = texto
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[. ]+/, '')
+    .slice(0, 100)
+    .replace(/[. ]+$/, '');
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(limpio) ? `_${limpio}` : limpio;
+}
+
+export function crearAlmacen(carpeta) {
+  const raiz = path.resolve(carpeta);
+  const cache = new Map();
+
+  // Rechaza rutas que salgan de la carpeta de notas, también por enlaces simbólicos.
+  async function resolver(id) {
+    const partes = String(id).split('/');
+    if (partes.length < 2 || partes.some((p) => !p || p.startsWith('.') || /[\\:\u0000]/.test(p))) {
+      throw new ErrorPluma(400, 'Ruta no válida');
+    }
+    try {
+      const real = await fs.realpath(path.join(raiz, ...partes));
+      const base = await fs.realpath(raiz);
+      if (!real.startsWith(base + path.sep)) throw new ErrorPluma(400, 'Ruta no válida');
+      return real;
+    } catch (e) {
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw new ErrorPluma(404, 'No encontrado');
+      throw e;
+    }
+  }
+
+  async function rutaNota(id) {
+    if (String(id).split('/').length !== 2 || !id.endsWith('.md')) {
+      throw new ErrorPluma(400, 'Nota no válida');
+    }
+    return resolver(id);
+  }
+
+  async function cargar(libreta, archivo) {
+    const ruta = path.join(raiz, libreta, archivo);
+    const { mtimeMs, size } = await fs.stat(ruta);
+    const id = `${libreta}/${archivo}`;
+    const previa = cache.get(id);
+    if (previa?.mtimeMs === mtimeMs && previa.size === size) return previa;
+    const { campos, cuerpo } = separar(await fs.readFile(ruta, 'utf8'));
+    const titulo = leerCampo(campos, 'titulo') || archivo.slice(0, -3);
+    const plano = cuerpo
+      .replace(/^# .*\r?\n?/, '')
+      .replace(/^\s*(```.*|\|?[\s:|-]*-{3,}[\s:|-]*)$/gm, '')
+      .replace(/^\s*(?:[-*+]|\d+\.) (?:\[[ xX]\] )?/gm, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[\\*`#>|]/g, '')
+      .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const nota = {
+      id, libreta, titulo, plano, mtimeMs, size,
+      actualizado: leerCampo(campos, 'actualizado') || new Date(mtimeMs).toISOString(),
+      ...datosDe(campos),
+      privada: leerLista(campos, 'etiquetas').some((e) => PRIVADAS.test(e)),
+      imagen: /!\[[^\]]*\]\((adjuntos\/[^)\s]+\.(?:png|jpe?g|webp|gif))\)/i.exec(cuerpo)?.[1] ?? '',
+      tareas: {
+        hechas: (cuerpo.match(/^\s*[-*+] \[[xX]\] /gm) ?? []).length,
+        total: (cuerpo.match(/^\s*[-*+] \[[ xX]\] /gm) ?? []).length,
+      },
+      indice: normalizar(`${titulo} ${leerLista(campos, 'etiquetas').join(' ')} ${cuerpo}`),
+    };
+    cache.set(id, nota);
+    return nota;
+  }
+
+  async function libretas() {
+    const entradas = await fs.readdir(raiz, { withFileTypes: true });
+    return entradas.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
+  }
+
+  async function todas() {
+    const grupos = await Promise.all((await libretas()).map(async (libreta) => {
+      const entradas = await fs.readdir(path.join(raiz, libreta), { withFileTypes: true });
+      const archivos = entradas.filter((e) => e.isFile() && e.name.endsWith('.md') && !e.name.startsWith('.'));
+      return Promise.all(archivos.map((e) => cargar(libreta, e.name)));
+    }));
+    return grupos.flat();
+  }
+
+  function extracto(nota, palabra) {
+    if (nota.privada) return '';
+    const i = palabra ? normalizar(nota.plano).indexOf(palabra) : -1;
+    const inicio = Math.max(0, i - 40);
+    return (inicio ? '…' : '') + nota.plano.slice(inicio, inicio + 140);
+  }
+
+  async function listar({ q = '', libreta = '', etiqueta = '' } = {}) {
+    const notas = await todas();
+    const conteo = Object.fromEntries((await libretas()).map((l) => [l, 0]));
+    for (const n of notas) conteo[n.libreta]++;
+    const porEtiqueta = {};
+    for (const n of notas) for (const e of n.etiquetas) porEtiqueta[e] = (porEtiqueta[e] ?? 0) + 1;
+    const ordenar = (conteos) => Object.entries(conteos)
+      .map(([nombre, cantidad]) => ({ nombre, cantidad }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const palabras = normalizar(q).split(/\s+/).filter(Boolean);
+    return {
+      total: notas.length,
+      libretas: ordenar(conteo),
+      etiquetas: ordenar(porEtiqueta),
+      notas: notas
+        .filter((n) => (!libreta || n.libreta === libreta)
+          && (!etiqueta || n.etiquetas.includes(etiqueta)) && palabras.every((p) => n.indice.includes(p)))
+        .sort((a, b) => b.actualizado.localeCompare(a.actualizado))
+        .map((n) => ({
+          id: n.id, libreta: n.libreta, titulo: n.titulo, creado: n.creado, etiquetas: n.etiquetas,
+          acceso: n.acceso, recordatorio: n.recordatorio, privada: n.privada, imagen: n.privada ? '' : n.imagen, tareas: n.tareas,
+          actualizado: n.actualizado, extracto: extracto(n, palabras[0]),
+        })),
+    };
+  }
+
+  async function leer(id) {
+    const texto = await fs.readFile(await rutaNota(id), 'utf8');
+    const { campos, cuerpo } = separar(texto);
+    return {
+      id, cuerpo, version: hash(texto),
+      libreta: id.split('/')[0],
+      titulo: leerCampo(campos, 'titulo') || id.split('/')[1].slice(0, -3),
+      ...datosDe(campos),
+      actualizado: leerCampo(campos, 'actualizado'),
+    };
+  }
+
+  // Copia una nota a .historial o .papelera antes de cambiarla.
+  async function resguardar(ruta, id, destino) {
+    const [libreta, archivo] = id.split('/');
+    const carpetaDestino = path.join(raiz, destino, libreta);
+    await fs.mkdir(carpetaDestino, { recursive: true });
+    const copia = path.join(carpetaDestino, `${archivo.slice(0, -3)}.${sello()}-${randomUUID().slice(0, 4)}.md`);
+    await fs.copyFile(ruta, copia);
+  }
+
+  // El guardado automático escribe seguido: basta una copia cada diez minutos por nota,
+  // salvo que otro programa la haya cambiado entre medio.
+  const recientes = new Map();
+  async function escribir(ruta, id, actual, nuevo) {
+    const previa = recientes.get(id);
+    const vigente = previa?.hash === hash(actual) && Date.now() - previa.hora < 600_000;
+    if (!vigente) await resguardar(ruta, id, '.historial');
+    const temporal = `${ruta}.${randomUUID()}.tmp`;
+    await fs.writeFile(temporal, nuevo);
+    await fs.rename(temporal, ruta);
+    cache.delete(id);
+    recientes.set(id, { hash: hash(nuevo), hora: vigente ? previa.hora : Date.now() });
+  }
+
+  // Escribe sin reemplazar: si el nombre existe, prueba con (2), (3)...
+  async function escribirNueva(libreta, base, texto) {
+    await fs.mkdir(path.join(raiz, libreta), { recursive: true });
+    for (let n = 1; ; n++) {
+      const id = `${libreta}/${n === 1 ? base : `${base} (${n})`}.md`;
+      try {
+        await fs.writeFile(path.join(raiz, id), texto, { flag: 'wx' });
+        return id;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+      }
+    }
+  }
+
+  async function rutaLibreta(nombre) {
+    if (!(await libretas()).includes(nombre)) throw new ErrorPluma(404, 'Esa libreta no existe');
+    return path.join(raiz, nombre);
+  }
+
+  // Las escrituras van de a una para que dos guardados no se pisen.
+  let cola = Promise.resolve();
+  const enFila = (tarea) => {
+    const turno = cola.then(tarea);
+    cola = turno.catch(() => {});
+    return turno;
+  };
+
+  const guardar = (id, { titulo, cuerpo, version }) => enFila(async () => {
+    if (typeof titulo !== 'string' || !titulo.trim() || typeof cuerpo !== 'string') {
+      throw new ErrorPluma(400, 'La nota necesita un título');
+    }
+    const ruta = await rutaNota(id);
+    const actual = await fs.readFile(ruta, 'utf8');
+    if (hash(actual) !== version) {
+      throw new ErrorPluma(409, 'La nota cambió en el disco desde que la abriste');
+    }
+    const { campos } = separar(actual);
+    // Si el primer encabezado repetía el título anterior, sigue al nuevo.
+    const simple = (t) => t.replace(/[\\\s]+/g, '').toLowerCase();
+    const anterior = leerCampo(campos, 'titulo');
+    const encabezado = /^# (.*)/.exec(cuerpo);
+    if (encabezado && anterior && simple(encabezado[1]) === simple(anterior) && titulo.trim() !== anterior) {
+      cuerpo = `# ${titulo.trim()}${cuerpo.slice(encabezado[0].length)}`;
+    }
+    ponerCampo(campos, 'titulo', JSON.stringify(titulo.trim()));
+    ponerCampo(campos, 'actualizado', ahora());
+    await escribir(ruta, id, actual, unir(campos, cuerpo));
+    return leer(id);
+  });
+
+  const crear = ({ libreta, titulo, cuerpo = '', etiquetas = [] }) => enFila(async () => {
+    const carpetaLibreta = nombreSeguro(String(libreta ?? ''));
+    const base = nombreSeguro(String(titulo ?? ''));
+    if (!carpetaLibreta || !base) throw new ErrorPluma(400, 'Faltan el título o la libreta');
+    if (typeof cuerpo !== 'string' || !Array.isArray(etiquetas)) throw new ErrorPluma(400, 'Datos no válidos');
+    const fecha = ahora();
+    const limpio = String(titulo).trim();
+    const campos = [
+      `titulo: ${JSON.stringify(limpio)}`,
+      `libreta: ${JSON.stringify(carpetaLibreta)}`,
+      `creado: ${fecha}`,
+      `actualizado: ${fecha}`,
+    ];
+    if (etiquetas.length) campos.push(`etiquetas: ${JSON.stringify(etiquetas.map(String))}`);
+    return leer(await escribirNueva(carpetaLibreta, base, unir(campos, `# ${limpio}\n\n${cuerpo}`)));
+  });
+
+  // Cambia etiquetas, acceso directo, recordatorio o libreta sin tocar la fecha de actualización.
+  const cambiar = (id, cambios) => enFila(async () => {
+    const ruta = await rutaNota(id);
+    const actual = await fs.readFile(ruta, 'utf8');
+    if (cambios.version && cambios.version !== hash(actual)) {
+      throw new ErrorPluma(409, 'La nota cambió en el disco desde que la abriste');
+    }
+    let { campos, cuerpo } = separar(actual);
+    if (!leerCampo(campos, 'titulo')) ponerCampo(campos, 'titulo', JSON.stringify(id.split('/')[1].slice(0, -3)));
+    if ('etiquetas' in cambios) {
+      if (!Array.isArray(cambios.etiquetas)) throw new ErrorPluma(400, 'Etiquetas no válidas');
+      const lista = [...new Set(cambios.etiquetas.map((e) => String(e).replace(/\s+/g, ' ').trim()).filter(Boolean))];
+      ponerCampo(campos, 'etiquetas', lista.length ? JSON.stringify(lista) : null);
+    }
+    if ('acceso' in cambios) ponerCampo(campos, 'acceso_directo', cambios.acceso ? 'true' : null);
+    if ('recordatorio' in cambios) {
+      if (cambios.recordatorio && !/^\d{4}-\d\d-\d\d$/.test(cambios.recordatorio)) throw new ErrorPluma(400, 'Fecha no válida');
+      ponerCampo(campos, 'recordatorio', cambios.recordatorio || null);
+    }
+    const [origen, archivo] = id.split('/');
+    if (!('libreta' in cambios) || cambios.libreta === origen) {
+      const nuevo = unir(campos, cuerpo);
+      if (nuevo !== actual) await escribir(ruta, id, actual, nuevo);
+      return leer(id);
+    }
+
+    await rutaLibreta(cambios.libreta);
+    ponerCampo(campos, 'libreta', JSON.stringify(cambios.libreta));
+    // Los adjuntos se copian a una carpeta propia en la libreta nueva; los originales no se borran.
+    const base = archivo.slice(0, -3);
+    const carpetaNueva = `${base}-${randomUUID().slice(0, 6)}`;
+    for (const enlace of new Set([...cuerpo.matchAll(/\]\((adjuntos\/(?:[^()\s]|\([^()\s]*\))+)\)/g)].map((m) => m[1]))) {
+      try {
+        const real = await resolver(`${origen}/${decodeURIComponent(enlace)}`);
+        const destino = ['adjuntos', carpetaNueva, ...decodeURIComponent(enlace).split('/').slice(1)];
+        const rutaDestino = path.join(raiz, cambios.libreta, ...destino);
+        await fs.mkdir(path.dirname(rutaDestino), { recursive: true });
+        await fs.copyFile(real, rutaDestino);
+        cuerpo = cuerpo.replaceAll(`](${enlace})`, `](${codificar(destino.join('/'))})`);
+      } catch (e) {
+        if (!(e instanceof ErrorPluma || e instanceof URIError)) throw e; // el adjunto ya faltaba
+      }
+    }
+    // Los enlaces a notas de la libreta anterior ahora salen desde otra carpeta.
+    cuerpo = cambiarEnlaces(cuerpo, origen, (nota) => (nota.startsWith(`${origen}/`) ? `../${nota}` : ''));
+    const nuevoId = await escribirNueva(cambios.libreta, base, unir(campos, cuerpo));
+    await resguardar(ruta, id, '.historial');
+    await fs.unlink(ruta);
+    cache.delete(id);
+    // Y los que apuntaban a esta nota la siguen a su nuevo lugar.
+    for (const otra of (await todas()).filter((n) => n.indice.includes('.md)'))) {
+      const rutaOtra = path.join(raiz, otra.id);
+      const texto = await fs.readFile(rutaOtra, 'utf8');
+      const corregido = cambiarEnlaces(texto, otra.libreta, (nota) => (nota === id ? (otra.libreta === cambios.libreta ? nuevoId.split('/')[1] : `../${nuevoId}`) : ''));
+      if (corregido !== texto) await escribir(rutaOtra, otra.id, texto, corregido);
+    }
+    return leer(nuevoId);
+  });
+
+  const adjuntar = (id, nombre, contenido) => enFila(async () => {
+    await rutaNota(id);
+    const [libreta, archivo] = id.split('/');
+    const limpio = nombreSeguro(String(nombre)) || 'archivo';
+    const { name, ext } = path.parse(limpio);
+    const carpetaNota = path.join('adjuntos', archivo.slice(0, -3));
+    await fs.mkdir(path.join(raiz, libreta, carpetaNota), { recursive: true });
+    for (let n = 1; ; n++) {
+      const final = n === 1 ? limpio : `${name} (${n})${ext}`;
+      try {
+        await fs.writeFile(path.join(raiz, libreta, carpetaNota, final), contenido, { flag: 'wx' });
+        return { ruta: ['adjuntos', archivo.slice(0, -3), final].map(encodeURIComponent).join('/'), nombre: final };
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+      }
+    }
+  });
+
+  const crearLibreta = (nombre) => enFila(async () => {
+    const limpio = nombreSeguro(String(nombre ?? ''));
+    if (!limpio) throw new ErrorPluma(400, 'La libreta necesita un nombre');
+    try {
+      await fs.mkdir(path.join(raiz, limpio));
+    } catch (e) {
+      throw e.code === 'EEXIST' ? new ErrorPluma(409, 'Ya existe una libreta con ese nombre') : e;
+    }
+    return { nombre: limpio };
+  });
+
+  const renombrarLibreta = (nombre, nuevo) => enFila(async () => {
+    const origen = await rutaLibreta(nombre);
+    const limpio = nombreSeguro(String(nuevo ?? ''));
+    if (!limpio) throw new ErrorPluma(400, 'La libreta necesita un nombre');
+    if (limpio === nombre) return { nombre };
+    const destino = path.join(raiz, limpio);
+    const existe = await fs.stat(destino).then(() => true, () => false);
+    if (existe && limpio.toLowerCase() !== nombre.toLowerCase()) {
+      throw new ErrorPluma(409, 'Ya existe una libreta con ese nombre');
+    }
+    await fs.rename(origen, destino);
+    cache.clear();
+    // Actualiza los enlaces de otras notas que apuntaban a la libreta.
+    const viejo = `](../${encodeURIComponent(nombre)}/`;
+    for (const { id } of await todas()) {
+      const ruta = path.join(raiz, id);
+      const texto = await fs.readFile(ruta, 'utf8');
+      if (texto.includes(viejo)) await escribir(ruta, id, texto, texto.replaceAll(viejo, `](../${encodeURIComponent(limpio)}/`));
+    }
+    return { nombre: limpio };
+  });
+
+  const borrarLibreta = (nombre) => enFila(async () => {
+    const ruta = await rutaLibreta(nombre);
+    const quedan = await fs.readdir(ruta);
+    if (quedan.some((n) => n !== 'adjuntos')) {
+      throw new ErrorPluma(409, 'La libreta tiene notas. Muévelas o bórralas primero');
+    }
+    if (quedan.length) {
+      const papelera = path.join(raiz, '.papelera', nombre);
+      await fs.mkdir(papelera, { recursive: true });
+      const libre = await fs.stat(path.join(papelera, 'adjuntos')).then(() => false, () => true);
+      await fs.rename(path.join(ruta, 'adjuntos'), path.join(papelera, libre ? 'adjuntos' : `adjuntos.${sello()}`));
+    }
+    await fs.rmdir(ruta);
+  });
+
+  async function papelera() {
+    const base = path.join(raiz, '.papelera');
+    const carpetas = await fs.readdir(base, { withFileTypes: true }).catch(() => []);
+    const grupos = await Promise.all(carpetas.filter((c) => c.isDirectory()).map(async ({ name: libreta }) => {
+      const archivos = (await fs.readdir(path.join(base, libreta))).filter((a) => SELLO.test(a));
+      return Promise.all(archivos.map(async (archivo) => {
+        const { campos } = separar(await fs.readFile(path.join(base, libreta, archivo), 'utf8'));
+        const { mtime } = await fs.stat(path.join(base, libreta, archivo));
+        return {
+          id: `${libreta}/${archivo}`, libreta, borrada: mtime.toISOString(),
+          titulo: leerCampo(campos, 'titulo') || archivo.replace(SELLO, ''),
+        };
+      }));
+    }));
+    return grupos.flat().sort((a, b) => b.borrada.localeCompare(a.borrada));
+  }
+
+  const restaurar = (id) => enFila(async () => {
+    if (!(await papelera()).some((n) => n.id === id)) throw new ErrorPluma(404, 'No está en la papelera');
+    const [libreta, archivo] = id.split('/');
+    const guardada = path.join(raiz, '.papelera', libreta, archivo);
+    const nuevoId = await escribirNueva(libreta, archivo.replace(SELLO, ''), await fs.readFile(guardada, 'utf8'));
+    await fs.unlink(guardada);
+    // Si la libreta se había borrado, vuelven también sus adjuntos.
+    const adjuntos = path.join(raiz, libreta, 'adjuntos');
+    if (await fs.stat(adjuntos).then(() => false, () => true)) {
+      await fs.rename(path.join(raiz, '.papelera', libreta, 'adjuntos'), adjuntos).catch(() => {});
+    }
+    return leer(nuevoId);
+  });
+
+  const borrar = (id) => enFila(async () => {
+    const ruta = await rutaNota(id);
+    await resguardar(ruta, id, '.papelera');
+    await fs.unlink(ruta);
+    cache.delete(id);
+  });
+
+  // Las preferencias viven junto a las notas para que viajen con ellas.
+  const rutaAjustes = path.join(raiz, '.pluma.json');
+  const leerAjustes = () => fs.readFile(rutaAjustes, 'utf8').then(JSON.parse).catch(() => ({}));
+  const guardarAjustes = (datos) => enFila(async () => {
+    const temporal = `${rutaAjustes}.${randomUUID()}.tmp`;
+    await fs.writeFile(temporal, `${JSON.stringify(datos, null, 2)}\n`);
+    await fs.rename(temporal, rutaAjustes);
+    return datos;
+  });
+
+  return {
+    leerAjustes, guardarAjustes, raiz, listar, leer, guardar, crear, cambiar, borrar, resolver, adjuntar,
+    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar,
+  };
+}
