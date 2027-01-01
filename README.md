@@ -51,7 +51,7 @@ Pluma opens with sample notes in `Documents/Pluma`. Pick another folder in **Set
 
 ## PIN
 
-Turn it on in **Settings → Security**. The PIN protects the app on that computer. It does not encrypt your files, so anyone who can open the notes folder can still read them.
+Turn it on in **Settings → Security**. The PIN protects the app on that computer. It does not encrypt your files, so anyone who can open the notes folder can still read them. While a PIN is on, system notifications never show note titles.
 
 If you forget it, close Pluma, delete `pin.json` and open Pluma again. Your notes are not affected.
 

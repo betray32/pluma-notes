@@ -569,7 +569,15 @@ async function mirarNube() {
   if (nube.recibidos !== recibidos) {
     const lotes = (nube.llegadas ?? []).filter((l) => l.n > recibidos);
     recibidos = nube.recibidos;
-    recargarAbierta().then(() => avisarLlegadas(lotes)).catch(() => {});
+    (async () => {
+      await recargarAbierta();
+      // Si se bloqueó mientras cargaba, se avisa al desbloquear.
+      while (bloqueada()) {
+        await desbloquear();
+        await recargarAbierta();
+      }
+      avisarLlegadas(lotes);
+    })().catch(() => {});
   }
   const subio = nube.enviados !== enviados;
   enviados = nube.enviados;
@@ -597,7 +605,7 @@ function avisarLlegadas(lotes) {
     : t(nuevas.length ? 'llegoNota' : 'cambioNota', existe(todas[0]).titulo);
   const ver = () => (todas.length === 1 ? abrir(existe(todas[0])?.id ?? todas[0]) : irA({ tipo: 'todas' }));
   avisarNube('nubeBaja', texto, { texto: t('ver'), hacer: ver });
-  if (nuevas.length && !document.hasFocus()) notificar(texto, ver);
+  if (nuevas.length && !document.hasFocus()) notificar(todas.length === 1 && pin.activo ? t('llegoUna') : texto, ver);
 }
 function pintarNube() {
   if (!nube.disponible) return;
@@ -617,6 +625,7 @@ $('nube').onclick = intentar(async () => {
 
 /* ---------- Recordatorios ---------- */
 
+// Queda a la vista en el sistema aunque la app se bloquee: con PIN, el texto no debe llevar títulos.
 function notificar(texto, ver) {
   if (window.pluma) new Notification('Pluma Notes', { body: texto, icon: '/icono.png' }).onclick = () => { window.focus(); ver(); };
 }
@@ -632,7 +641,7 @@ function revisarRecordatorios() {
   const texto = pendientes.length === 1 ? t('recordatorioHoy', pendientes[0].titulo) : t('recordatoriosHoy', pendientes.length);
   const ver = () => (pendientes.length === 1 ? abrir(pendientes[0].id) : irA({ tipo: 'calendario' }));
   avisar(texto, { texto: t('ver'), hacer: ver });
-  notificar(texto, ver);
+  notificar(pendientes.length === 1 && pin.activo ? t('recordatorioUno') : texto, ver);
 }
 
 /* ---------- Arranque ---------- */
