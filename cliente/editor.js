@@ -130,15 +130,24 @@ function elegirArchivo() {
   i.click();
 }
 
+// Completa lo que se escribe como dirección. Devuelve '' si no se puede enlazar.
+function direccion(url) {
+  if (/^(https?:\/\/|mailto:|tel:|\/)/i.test(url)) return url;
+  if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(url)) return `mailto:${url}`;
+  if (/^(localhost|\d+(\.\d+){3})(:\d+)?([/?#]|$)/i.test(url)) return `http://${url}`;
+  if (/^[a-z][a-z\d+.-]*:(?!\d+([/?#]|$))/i.test(url)) return '';
+  return `https://${url}`;
+}
+
 async function ponerEnlace() {
   const { from, to } = editor.state.selection;
   const previo = editor.getAttributes('link').href ?? '';
   const r = await dialogo({ titulo: t('enlace'), boton: t('guardar'), campos: [{ id: 'url', texto: t('direccion'), valor: previo, requerido: false }] });
   if (!r || !editor) return;
   const cadena = editor.chain().focus().setTextSelection({ from, to }).extendMarkRange('link');
-  let url = r.url.trim();
-  if (!url) return void cadena.unsetLink().run();
-  if (!/^([a-z][a-z\d+.-]*:|\/)/i.test(url)) url = `https://${url}`;
+  if (!r.url.trim()) return void cadena.unsetLink().run();
+  const url = direccion(r.url.trim());
+  if (!url) return void avisar(t('direccionNoValida'));
   if (from === to && !previo) cadena.insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href: url } }] }).run();
   else cadena.setLink({ href: url }).run();
 }

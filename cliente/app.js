@@ -586,7 +586,8 @@ async function mirarNube() {
 }
 // Cuenta qué notas llegaron del otro equipo. Las nuevas también avisan fuera de la ventana.
 function avisarLlegadas(lotes) {
-  const existe = (id) => estado.todas.find((n) => n.id === id);
+  // Git puede recordar otras mayúsculas en el nombre de la libreta.
+  const existe = (id) => estado.todas.find((n) => n.id.toLowerCase() === id.toLowerCase());
   const sinAvisar = (id) => !(Date.now() - avisadas.get(id) < 600_000);
   const nuevas = [...new Set(lotes.flatMap((l) => l.nuevas))].filter((id) => existe(id) && sinAvisar(id));
   const todas = [...new Set([...nuevas, ...lotes.flatMap((l) => l.cambiadas)])].filter((id) => existe(id) && sinAvisar(id));
@@ -594,7 +595,7 @@ function avisarLlegadas(lotes) {
   for (const id of todas) avisadas.set(id, Date.now());
   const texto = todas.length > 1 ? t(nuevas.length === todas.length ? 'llegaronNotas' : 'cambiaronNotas', todas.length)
     : t(nuevas.length ? 'llegoNota' : 'cambioNota', existe(todas[0]).titulo);
-  const ver = () => (todas.length === 1 ? abrir(todas[0]) : irA({ tipo: 'todas' }));
+  const ver = () => (todas.length === 1 ? abrir(existe(todas[0])?.id ?? todas[0]) : irA({ tipo: 'todas' }));
   avisarNube('nubeBaja', texto, { texto: t('ver'), hacer: ver });
   if (nuevas.length && !document.hasFocus()) notificar(texto, ver);
 }

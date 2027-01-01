@@ -318,6 +318,26 @@ test('busca también por el nombre de la libreta', async (t) => {
   assert.equal((await a.listar({ q: 'musica harina' })).notas.length, 0);
 });
 
+test('un adjunto de nombre largo conserva su extensión', async (t) => {
+  const [a] = await almacenNuevo(t);
+  const { id } = await a.crear({ libreta: 'A', titulo: 'x' });
+  const { nombre } = await a.adjuntar(id, `${'f'.repeat(120)}.png`, Buffer.from('1'));
+  assert.equal(nombre, `${'f'.repeat(96)}.png`);
+  assert.equal((await a.adjuntar(id, 'a: b.tar.gz', Buffer.from('1'))).nombre, 'a b.tar.gz');
+  assert.equal((await a.adjuntar(id, 'LICENSE', Buffer.from('1'))).nombre, 'LICENSE');
+  assert.equal((await a.adjuntar(id, '.png', Buffer.from('1'))).nombre, 'archivo.png');
+});
+
+test('una libreta que solo tiene archivos del sistema se puede borrar', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  await a.crearLibreta('V');
+  await fs.writeFile(path.join(raiz, 'V', '.DS_Store'), 'x');
+  await a.borrarLibreta('V');
+  await assert.rejects(fs.stat(path.join(raiz, 'V')));
+  await a.crear({ libreta: 'B', titulo: 'x' });
+  await assert.rejects(a.borrarLibreta('B'), /tiene notas/);
+});
+
 test('una nota con fechas ilegibles no rompe la lista ni pierde lo escrito', async (t) => {
   const [a, raiz] = await almacenNuevo(t);
   await fs.mkdir(path.join(raiz, 'A'));

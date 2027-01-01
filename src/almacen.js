@@ -96,6 +96,8 @@ function cambiarEnlaces(cuerpo, libreta, nueva) {
 }
 
 const SELLO = /\.(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)-[0-9a-f]{4}\.md$/;
+// Archivos que dejan Finder, Windows o la sincronización: no cuentan como contenido de una libreta.
+const DEL_SISTEMA = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini|\.gitkeep)$/i;
 const enUnaLinea = (t) => t.replace(/\s+/g, ' ').trim();
 
 // En Windows, un antivirus o git pueden tener el archivo tomado un instante.
@@ -426,7 +428,9 @@ export function crearAlmacen(carpeta) {
   const adjuntar = (id, nombre, contenido) => enFila(async () => {
     await rutaNota(id);
     const [libreta, archivo] = id.split('/');
-    const limpio = nombreSeguro(String(nombre)) || 'archivo';
+    // Un nombre largo se recorta antes de la extensión: sin ella el archivo no se podría abrir.
+    const fin = /\.[a-z\d]{1,10}$/i.exec(String(nombre))?.[0] ?? '';
+    const limpio = (nombreSeguro(String(nombre).slice(0, -fin.length || undefined)).slice(0, 100 - fin.length).toWellFormed().replace(/\uFFFD$/, '') || 'archivo') + fin;
     const { name, ext } = path.parse(limpio);
     const carpetaNota = path.join('adjuntos', archivo.slice(0, -3));
     await fs.mkdir(path.join(raiz, libreta, carpetaNota), { recursive: true });
@@ -485,7 +489,7 @@ export function crearAlmacen(carpeta) {
 
   const borrarLibreta = (nombre) => enFila(async () => {
     const ruta = await rutaLibreta(nombre);
-    const quedan = await fs.readdir(ruta);
+    const quedan = (await fs.readdir(ruta)).filter((n) => !DEL_SISTEMA.test(n));
     if (quedan.some((n) => n !== 'adjuntos')) {
       throw new ErrorPluma(409, 'La libreta tiene notas. Muévelas o bórralas primero');
     }
@@ -495,7 +499,14 @@ export function crearAlmacen(carpeta) {
       const libre = await fs.stat(path.join(papelera, 'adjuntos')).then(() => false, () => true);
       await fs.rename(path.join(ruta, 'adjuntos'), path.join(papelera, libre ? 'adjuntos' : `adjuntos.${sello()}`));
     }
-    await fs.rmdir(ruta);
+    for (let intento = 1; ; intento++) {
+      for (const n of await fs.readdir(ruta)) if (DEL_SISTEMA.test(n)) await fs.rm(path.join(ruta, n), { force: true });
+      try {
+        return await fs.rmdir(ruta);
+      } catch (e) {
+        if (e.code !== 'ENOTEMPTY' || intento === 3) throw e; // la sincronización pudo dejar su marca justo ahora
+      }
+    }
   });
 
   async function papelera() {

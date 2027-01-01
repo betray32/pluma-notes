@@ -1,6 +1,7 @@
 node_modules/
 public/dist/
 release/
+.DS_Store
 /notas/
 .historial/
 .papelera/
