@@ -84,6 +84,9 @@ $('copiar-codigo').onclick = intentar(async () => {
 });
 
 $('markdown').addEventListener('input', () => actual?.alEditar());
+$('markdown').addEventListener('paste', (e) => { if (!traeTexto(e.clipboardData)) recibirArchivos(e.clipboardData?.files, e); });
+$('markdown').addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+$('markdown').addEventListener('drop', (e) => recibirArchivos(e.dataTransfer?.files, e));
 
 function abrirEnlace(e) {
   const a = e.target.closest('a[href]');
@@ -111,17 +114,26 @@ function recibirArchivos(archivos, e) {
   return true;
 }
 
+const MAXIMO = 50_000_000; // el mismo límite del servidor, que corta la conexión si se pasa
 const subir = intentar(async (archivos) => {
   const { id, libreta } = actual;
-  avisar(t('subiendo'));
-  for (const archivo of archivos) {
+  const caben = archivos.filter((a) => a.size <= MAXIMO);
+  if (caben.length) avisar(t('subiendo'));
+  for (const archivo of caben) {
     const { ruta, nombre } = await api(`/api/adjuntos?${new URLSearchParams({ id, nombre: archivo.name || 'imagen.png' })}`, { method: 'POST', body: archivo });
-    if (actual?.id !== id || !editor) return; // se cambió de nota mientras subía
+    if (actual?.id !== id) return; // se cambió de nota mientras subía
+    if (modoMd) {
+      const m = $('markdown');
+      const enlace = `[${nombre.replace(/[\\[\]]/g, '\\$&')}](${ruta.replace(/[()]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)})`;
+      m.setRangeText(`${/\.(png|jpe?g|webp|gif)$/i.test(nombre) ? '!' : ''}${enlace}`, m.selectionStart, m.selectionEnd, 'end');
+      m.dispatchEvent(new Event('input'));
+      continue;
+    }
     const src = `/archivos/${encodeURIComponent(libreta)}/${ruta}`;
     if (/\.(png|jpe?g|webp|gif)$/i.test(nombre)) editor.chain().focus().setImage({ src, alt: nombre }).run();
     else editor.chain().focus().insertContent([{ type: 'text', text: nombre, marks: [{ type: 'link', attrs: { href: src } }] }, { type: 'text', text: ' ' }]).run();
   }
-  avisar('');
+  avisar(caben.length < archivos.length ? t('El archivo supera los 50 MB') : '');
 });
 
 function elegirArchivo() {

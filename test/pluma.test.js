@@ -385,6 +385,37 @@ test('archivar una libreta archiva sus notas, sigue a sus cambios de nombre y se
   assert.equal((await a.listar()).libretas.length, 1);
 });
 
+test('una nota que se recupera conserva su fecha de creación', async (t) => {
+  const [a] = await almacenNuevo(t);
+  assert.equal((await a.crear({ libreta: 'A', titulo: 'x', creado: '2019-03-04T05:06:07Z' })).creado, '2019-03-04T05:06:07Z');
+  assert.notEqual((await a.crear({ libreta: 'A', titulo: 'y', creado: 'ayer\nacceso_directo: true' })).creado, '');
+  assert.equal((await a.listar()).notas.filter((n) => n.acceso).length, 0);
+});
+
+test('una nota restaurada vuelve con sus propias imágenes', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  const crear = async (titulo, contenido) => {
+    const n = await a.crear({ libreta: 'A', titulo });
+    const { ruta } = await a.adjuntar(n.id, 'imagen.png', Buffer.from(contenido));
+    return a.guardar(n.id, { titulo, cuerpo: `![](${ruta})`, version: n.version });
+  };
+  const imagen = (n) => fs.readFile(path.join(raiz, 'A', decodeURIComponent(/\]\((\S+)\)/.exec(n.cuerpo)[1])), 'utf8');
+  const restaurar = async (titulo) => a.restaurar((await a.papelera()).findLast((n) => n.titulo === titulo).id);
+  for (const [titulo, contenido] of [['Uno', 'primera'], ['Dos', 'segunda']]) {
+    await a.borrar((await crear(titulo, contenido)).id);
+    await a.borrarLibreta('A');
+  }
+  assert.equal(await imagen(await restaurar('Dos')), 'segunda');
+  // La libreta ya existe, con otra «Uno» que usa el mismo nombre de archivo.
+  const nueva = await crear('Uno', 'tercera');
+  const vuelta = await restaurar('Uno');
+  assert.equal(await imagen(vuelta), 'primera');
+  assert.equal(await imagen(nueva), 'tercera');
+  // Si la libreta no se borró, la imagen nunca se movió.
+  await a.borrar(nueva.id);
+  assert.equal(await imagen(await restaurar('Uno')), 'tercera');
+});
+
 test('una nota con fechas ilegibles no rompe la lista ni pierde lo escrito', async (t) => {
   const [a, raiz] = await almacenNuevo(t);
   await fs.mkdir(path.join(raiz, 'A'));

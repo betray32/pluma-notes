@@ -137,7 +137,7 @@ $('notas').addEventListener('scroll', () => {
 function pintarLista(animar) {
   const { vista, visibles } = estado;
   const q = $('buscar').value.trim();
-  $('titulo-vista').textContent = vista.valor ?? t(vista.tipo);
+  $('titulo-vista').textContent = $('titulo-vista').title = vista.valor ?? t(vista.tipo);
   $('opciones-vista').hidden = vista.tipo !== 'libreta';
   $('orden').hidden = vista.tipo === 'papelera';
   const vacio = { accesos: 'accesosVacio', papelera: 'papeleraVacia', archivo: 'archivoVacio' }[vista.tipo]
@@ -313,12 +313,15 @@ function guardar({ forzar = false } = {}) {
       }).catch(async (e) => {
         if (e.estado !== 404) throw e;
         // La borraron desde otro lugar mientras se escribía: lo escrito no se pierde.
-        const nueva = await api('/api/notas', { method: 'POST', json: { libreta: nota.libreta, titulo, cuerpo, etiquetas: nota.etiquetas } });
+        const nueva = await api('/api/notas', { method: 'POST', json: { libreta: nota.libreta, titulo, cuerpo, etiquetas: nota.etiquetas, creado: nota.creado } });
+        const { acceso, recordatorio } = nota;
+        const completa = acceso || recordatorio || nota.archivada === 'nota'
+          ? await api(rutaNota(nueva.id), { method: 'PATCH', json: { acceso, recordatorio, archivada: nota.archivada === 'nota' } }).catch(() => nueva) : nueva;
         estado.teniaTitulo = true;
         cambiarId(nueva.id);
         history.replaceState(null, '', `#${encodeURIComponent(nueva.id)}`);
         avisar(t('notaRecuperada'));
-        return nueva;
+        return completa;
       });
       Object.assign(nota, guardada);
       marcarGuardado(cuerpo);
@@ -414,6 +417,7 @@ function pintarDatos() {
   const { nota } = estado;
   if (!nota) return;
   $('libreta-nota').lastElementChild.textContent = nota.libreta;
+  $('libreta-nota').title = `${nota.libreta}\n${t('moverNota')}`;
   $('libreta-nota').className = `ficha matiz-${matiz(nota.libreta)}`;
   $('acceso').setAttribute('aria-pressed', String(nota.acceso));
   const sacar = t(nota.archivada === 'libreta' ? 'sacarLibreta' : nota.archivada ? 'sacar' : 'archivarNota');

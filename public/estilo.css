@@ -154,7 +154,7 @@ main { position: relative; overflow-y: auto; min-width: 0; background: color-mix
 .cabecera { display: flex; align-items: center; gap: 4px; padding: 14px 20px 8px; }
 .hueco { flex: 1; }
 .ficha { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 11px; background: color-mix(in srgb, var(--matiz) 14%, transparent); border-color: transparent; }
-.ficha svg { width: 16px; height: 16px; color: var(--matiz); }
+.ficha svg { flex: none; width: 16px; height: 16px; color: var(--matiz); }
 .ficha span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #estado { margin-left: 8px; font-size: 13px; color: var(--suave); white-space: nowrap; }
 #estado[data-clave=sinGuardar] { color: var(--peligro); font-weight: 650; }

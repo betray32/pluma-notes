@@ -96,6 +96,8 @@ function cambiarEnlaces(cuerpo, libreta, nueva) {
   });
 }
 
+const adjuntosDe = (cuerpo) => new Set([...cuerpo.matchAll(/\]\((adjuntos\/(?:[^()\s]|\([^()\s]*\))+)\)/g)].map((m) => m[1]));
+
 const SELLO = /\.(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)-[0-9a-f]{4}\.md$/;
 // Archivos que dejan Finder, Windows o la sincronización: no cuentan como contenido de una libreta.
 const ARCHIVADA = '.archivada'; // este archivo vacío marca una libreta archivada, y viaja con ella
@@ -369,7 +371,7 @@ export function crearAlmacen(carpeta) {
     return leer(id);
   });
 
-  const crear = ({ libreta, titulo, cuerpo = '', etiquetas = [] }) => enFila(async () => {
+  const crear = ({ libreta, titulo, cuerpo = '', etiquetas = [], creado = '' }) => enFila(async () => {
     const carpetaLibreta = nombreSeguro(String(libreta ?? ''));
     const limpio = enUnaLinea(String(titulo ?? ''));
     const base = nombreSeguro(limpio) || (limpio && 'Nota'); // un título como «???» no sirve de nombre de archivo
@@ -379,7 +381,7 @@ export function crearAlmacen(carpeta) {
     const campos = [
       `titulo: ${JSON.stringify(limpio)}`,
       `libreta: ${JSON.stringify(carpetaLibreta)}`,
-      `creado: ${fecha}`,
+      `creado: ${/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(creado) ? creado : fecha}`, // una nota que se recupera conserva su fecha
       `actualizado: ${fecha}`,
     ];
     if (etiquetas.length) campos.push(`etiquetas: ${JSON.stringify(etiquetas.map(String))}`);
@@ -418,7 +420,7 @@ export function crearAlmacen(carpeta) {
     // Los adjuntos se copian a una carpeta propia en la libreta nueva; los originales no se borran.
     const base = archivo.slice(0, -3);
     const carpetaNueva = `${base}-${randomUUID().slice(0, 6)}`;
-    for (const enlace of new Set([...cuerpo.matchAll(/\]\((adjuntos\/(?:[^()\s]|\([^()\s]*\))+)\)/g)].map((m) => m[1]))) {
+    for (const enlace of adjuntosDe(cuerpo)) {
       try {
         const real = await resolver(`${origen}/${decodeURIComponent(enlace)}`);
         const destino = ['adjuntos', carpetaNueva, ...decodeURIComponent(enlace).split('/').slice(1)];
@@ -526,8 +528,7 @@ export function crearAlmacen(carpeta) {
     if (quedan.length) {
       const papelera = path.join(raiz, '.papelera', nombre);
       await fs.mkdir(papelera, { recursive: true });
-      const libre = await fs.stat(path.join(papelera, 'adjuntos')).then(() => false, () => true);
-      await fs.rename(path.join(ruta, 'adjuntos'), path.join(papelera, libre ? 'adjuntos' : `adjuntos.${sello()}`));
+      await fs.rename(path.join(ruta, 'adjuntos'), path.join(papelera, `adjuntos.${sello()}`)); // la hora dice de qué notas eran
     }
     for (let intento = 1; ; intento++) {
       for (const n of await fs.readdir(ruta)) if (DEL_SISTEMA.test(n)) await fs.rm(path.join(ruta, n), { force: true });
@@ -556,17 +557,51 @@ export function crearAlmacen(carpeta) {
     return grupos.flat().sort((a, b) => b.borrada.localeCompare(a.borrada));
   }
 
+  // Si la libreta se borró, los adjuntos de sus notas están en la papelera: trae los de la nota que vuelve.
+  async function recuperarAdjuntos(id, borrada) {
+    const libreta = id.split('/')[0];
+    const base = path.join(raiz, '.papelera', libreta);
+    const carpetas = (await fs.readdir(base)).filter((n) => /^adjuntos(\.|$)/.test(n)).sort();
+    if (!carpetas.length) return;
+    // La libreta se pudo borrar varias veces: sus adjuntos se guardaron la primera vez después de borrar la nota.
+    const despues = carpetas.filter((c) => c.slice('adjuntos.'.length) >= borrada);
+    const antes = carpetas.filter((c) => !despues.includes(c)).reverse();
+    const leerDe = async (lista, partes) => {
+      for (const c of lista) {
+        const datos = await fs.readFile(path.join(base, c, ...partes)).catch(() => null);
+        if (datos) return datos;
+      }
+      return null;
+    };
+    const original = await fs.readFile(path.join(raiz, id), 'utf8');
+    let texto = original;
+    for (const enlace of adjuntosDe(original)) {
+      let partes = [];
+      try {
+        partes = decodeURIComponent(enlace).split('/').slice(1);
+      } catch { /* no es una ruta válida */ }
+      if (!partes.length || partes.some((p) => !p || p.startsWith('.') || /[\\:\u0000]/.test(p))) continue;
+      const hay = await fs.readFile(path.join(raiz, libreta, 'adjuntos', ...partes)).catch(() => null);
+      const suyo = await leerDe(despues, partes) ?? (hay ? null : await leerDe(antes, partes));
+      if (!suyo || hay?.equals(suyo)) continue;
+      // Otra nota ya usa ese nombre para un archivo distinto: el de esta va en su propia carpeta.
+      const destino = hay ? [`${partes[0]}-${randomUUID().slice(0, 6)}`, ...partes.slice(1)] : partes;
+      if (hay && partes.length === 1) destino.push(partes[0]);
+      const ruta = path.join(raiz, libreta, 'adjuntos', ...destino);
+      await fs.mkdir(path.dirname(ruta), { recursive: true });
+      await fs.writeFile(ruta, suyo);
+      if (hay) texto = texto.replaceAll(`](${enlace})`, `](${codificar(['adjuntos', ...destino].join('/'))})`);
+    }
+    if (texto !== original) await fs.writeFile(path.join(raiz, id), texto);
+  }
+
   const restaurar = (id) => enFila(async () => {
     if (!(await papelera()).some((n) => n.id === id)) throw new ErrorPluma(404, 'No está en la papelera');
     const [libreta, archivo] = id.split('/');
     const guardada = path.join(raiz, '.papelera', libreta, archivo);
     const nuevoId = await escribirNueva(libreta, archivo.replace(SELLO, ''), await fs.readFile(guardada, 'utf8'));
     await fs.unlink(guardada);
-    // Si la libreta se había borrado, vuelven también sus adjuntos.
-    const adjuntos = path.join(raiz, libreta, 'adjuntos');
-    if (await fs.stat(adjuntos).then(() => false, () => true)) {
-      await fs.rename(path.join(raiz, '.papelera', libreta, 'adjuntos'), adjuntos).catch(() => {});
-    }
+    await recuperarAdjuntos(nuevoId, /([\dTZ-]+)-[0-9a-f]{4}\.md$/.exec(archivo)[1]);
     return leer(nuevoId);
   });
 
