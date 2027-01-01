@@ -5,7 +5,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export function crearBuho() {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 1254 1254');
-  for (const [x, y, r] of [[553, 466, 92], [800, 465, 88]]) {
+  for (const [x, y, r] of [[500, 645, 81], [760, 645, 81]]) {
     const parpado = document.createElementNS(NS, 'circle');
     for (const [k, v] of Object.entries({ cx: x, cy: y, r })) parpado.setAttribute(k, v);
     svg.append(parpado);

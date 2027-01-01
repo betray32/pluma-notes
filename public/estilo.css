@@ -211,7 +211,7 @@ main { position: relative; overflow-y: auto; min-width: 0; background: color-mix
 .buho { position: relative; --gira: 0deg; transform-origin: 50% 95%; animation: respira 4s ease-in-out infinite; }
 .buho img { display: block; width: 100%; transform: rotate(var(--gira)); transform-origin: 50% 95%; transition: transform .3s; }
 .buho svg { position: absolute; inset: 0; transform: rotate(var(--gira)); transform-origin: 50% 95%; transition: transform .3s; opacity: 0; }
-.buho circle { fill: #f3d3ae; } .buho path { fill: none; stroke: #4a2c20; stroke-width: 11; stroke-linecap: round; }
+.buho circle { fill: #ebcdb1; } .buho path { fill: none; stroke: #2c1a14; stroke-width: 11; stroke-linecap: round; }
 .buho:is(.parpadea, .dormido) svg { opacity: 1; }
 .buho.escribe { animation: escribe .34s ease-in-out infinite; }
 .buho.salta { animation: salta .65s cubic-bezier(.3, .7, .3, 1); }
