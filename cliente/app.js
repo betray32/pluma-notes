@@ -25,8 +25,18 @@ let firmaNav = '';
 async function refrescar({ animar = false } = {}) {
   const pedido = ++estado.pedido;
   const q = $('buscar').value.trim();
-  const { tipo, valor } = estado.vista;
+  const { tipo } = estado.vista;
+  let { valor } = estado.vista;
   const todo = await api('/api/notas');
+  // En el otro equipo se pudo cambiar solo mayúsculas del nombre de la libreta que se está mirando.
+  if (tipo === 'libreta' && !todo.libretas.some((l) => l.nombre === valor)) {
+    const ahora = todo.libretas.find((l) => l.nombre.toLowerCase() === valor.toLowerCase())?.nombre;
+    if (ahora && estado.vista.valor === valor) {
+      valor = ahora;
+      estado.vista = { tipo, valor };
+      $('titulo-vista').textContent = $('titulo-vista').title = valor;
+    }
+  }
   let visibles = todo.notas;
   if (tipo === 'papelera') visibles = await api('/api/papelera');
   else if (q) visibles = (await api(`/api/notas?${new URLSearchParams({ q })}`)).notas;
@@ -834,7 +844,10 @@ async function recargarAbierta() {
   await refrescar();
   const { nota } = estado;
   if (!nota || hayCambios()) return;
-  const nueva = await api(rutaNota(nota.id)).catch((e) => {
+  // Si solo cambiaron las mayúsculas de su libreta, es la misma nota con otra ruta.
+  const todas = [...estado.todas, ...estado.archivo].map((n) => n.id);
+  const id = todas.includes(nota.id) ? nota.id : todas.find((x) => x.toLowerCase() === nota.id.toLowerCase()) ?? nota.id;
+  const nueva = await api(rutaNota(id)).catch((e) => {
     if (e.estado !== 404) throw e;
     return null;
   });
@@ -842,7 +855,7 @@ async function recargarAbierta() {
     if (estado.nota === nota && !hayCambios() && await cerrarNota()) avisar(t('notaYaNo'));
     return;
   }
-  if (estado.nota === nota && nueva.version !== nota.version && !hayCambios()) mostrarNota(nueva, { markdown: enMarkdown() });
+  if (estado.nota === nota && (nueva.version !== nota.version || id !== nota.id) && !hayCambios()) mostrarNota(nueva, { markdown: enMarkdown() });
 }
 addEventListener('focus', intentar(async () => {
   await recargarAbierta();
