@@ -8,14 +8,16 @@ import { pintarMosaico } from './mosaico.js';
 import { $, api, avisar, avisarNube, cerrarMenus, dialogo, el, icono, intentar, menu, normalizar, opcionMenu, ponerIconos, resaltar, sinMovimiento } from './util.js';
 
 const estado = {
-  vista: { tipo: 'todas' }, todas: [], libretas: [], etiquetas: [], visibles: [],
+  vista: { tipo: 'todas' }, todas: [], libretas: [], etiquetas: [], visibles: [], archivo: [], libretasArchivadas: [], // `todas` y `libretas` no incluyen lo archivado
   nota: null, teniaTitulo: false, conflicto: false, apertura: 0, pedido: 0, mes: new Date(), dia: '',
 };
 const rutaNota = (id) => `/api/nota?id=${encodeURIComponent(id)}`;
 const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fechaDe = (dia) => { const [a, m, d] = dia.split('-').map(Number); return new Date(a, m - 1, d); };
 // Color según el lugar en la lista, para que dos libretas vecinas nunca se confundan.
-const matiz = (nombre) => Math.max(0, estado.libretas.findIndex((l) => l.nombre === nombre)) % 6;
+const matiz = (nombre) => Math.max(0, [estado.libretas, estado.libretasArchivadas].map((lista) => lista.findIndex((l) => l.nombre === nombre)).find((i) => i >= 0) ?? 0) % 6;
+const conArchivo = () => [...estado.todas, ...estado.archivo];
+const esArchivada = (libreta) => estado.libretasArchivadas.some((l) => l.nombre === libreta);
 
 /* ---------- Lista y navegación ---------- */
 
@@ -29,7 +31,19 @@ async function refrescar({ animar = false } = {}) {
   if (tipo === 'papelera') visibles = await api('/api/papelera');
   else if (q) visibles = (await api(`/api/notas?${new URLSearchParams({ q })}`)).notas;
   if (pedido !== estado.pedido) return;
-  Object.assign(estado, { todas: todo.notas, libretas: todo.libretas, etiquetas: todo.etiquetas });
+  Object.assign(estado, {
+    todas: todo.notas.filter((n) => !n.archivada), archivo: todo.notas.filter((n) => n.archivada), etiquetas: todo.etiquetas,
+    libretas: todo.libretas.filter((l) => !l.archivada), libretasArchivadas: todo.libretas.filter((l) => l.archivada),
+  });
+  // La libreta de la nota abierta se pudo archivar o devolver sin que la nota cambie.
+  const abierta = estado.nota && todo.notas.find((n) => n.id === estado.nota.id);
+  if (abierta && abierta.archivada !== estado.nota.archivada) {
+    estado.nota.archivada = abierta.archivada;
+    pintarDatos();
+  }
+  // Lo archivado solo se ve en su sección, en su libreta y al buscar.
+  if (tipo === 'archivo') visibles = visibles.filter((n) => (q ? n.archivada : n.archivada === 'nota'));
+  else if (tipo !== 'papelera' && !q && !(tipo === 'libreta' && esArchivada(valor))) visibles = visibles.filter((n) => !n.archivada);
   if (tipo === 'libreta') visibles = visibles.filter((n) => n.libreta === valor);
   if (tipo === 'etiqueta') visibles = visibles.filter((n) => n.etiquetas.includes(valor));
   if (tipo === 'accesos') visibles = visibles.filter((n) => n.acceso);
@@ -37,7 +51,9 @@ async function refrescar({ animar = false } = {}) {
   if (tipo !== 'papelera') {
     if (ajustes.orden === 'titulo') visibles.sort((a, b) => a.titulo.localeCompare(b.titulo, ajustes.idioma, { numeric: true }));
     if (ajustes.orden === 'creado') visibles.sort((a, b) => b.creado.localeCompare(a.creado));
+    visibles.sort((a, b) => Boolean(a.archivada) - Boolean(b.archivada)); // al buscar, lo archivado va al final
   }
+  if (tipo === 'archivo') visibles.unshift(...estado.libretasArchivadas.filter((l) => normalizar(l.nombre).includes(normalizar(q))).map((l) => ({ id: `libreta:${l.nombre}`, deLibreta: true, ...l })));
   estado.visibles = visibles;
   pintarNav();
   pintarLista(animar);
@@ -66,12 +82,13 @@ const irA = intentar(async (vista) => {
 function pintarNav() {
   const { vista } = estado;
   const accesos = estado.todas.filter((n) => n.acceso);
-  const firma = JSON.stringify([vista, estado.libretas, estado.etiquetas, accesos.map((n) => [n.id, n.titulo]), estado.todas.length, ajustes.idioma, estado.nota?.id]);
+  const enArchivo = estado.libretasArchivadas.length + estado.archivo.filter((n) => n.archivada === 'nota').length;
+  const firma = JSON.stringify([vista, estado.libretas, estado.etiquetas, accesos.map((n) => [n.id, n.titulo]), estado.todas.length, enArchivo, vista.tipo === 'libreta' && esArchivada(vista.valor), ajustes.idioma, estado.nota?.id]);
   if (firma === firmaNav) return;
   firmaNav = firma;
   const foco = document.activeElement?.dataset?.clave;
   const enlace = (tipo, valor, texto, dibujo, cantidad) => {
-    const activo = vista.tipo === tipo && vista.valor === valor;
+    const activo = tipo === 'archivo' && vista.tipo === 'libreta' ? esArchivada(vista.valor) : vista.tipo === tipo && vista.valor === valor;
     const b = el('button', { type: 'button', 'data-clave': `${tipo}:${valor ?? ''}`, 'aria-current': activo ? 'page' : undefined, title: valor ?? texto, onclick: () => irA({ tipo, valor }) },
       icono(dibujo), el('span', { textContent: texto }), cantidad === undefined ? null : el('small', { textContent: cantidad }));
     if (tipo === 'libreta') {
@@ -95,6 +112,7 @@ function pintarNav() {
     titulo(t('libretas'), el('button', { type: 'button', className: 'icono', 'aria-label': t('nuevaLibreta'), title: t('nuevaLibreta'), onclick: nuevaLibreta }, icono('agregar'))),
     ...estado.libretas.map((l) => enlace('libreta', l.nombre, l.nombre, 'libreta', l.cantidad)),
     ...(estado.etiquetas.length ? [titulo(t('etiquetas')), ...estado.etiquetas.map((e) => enlace('etiqueta', e.nombre, e.nombre, 'etiqueta', e.cantidad))] : []),
+    enlace('archivo', undefined, t('archivo'), 'archivo', enArchivo || undefined),
     enlace('papelera', undefined, t('papelera'), 'papelera'),
   );
   if (foco) [...$('navegacion').querySelectorAll('button')].find((b) => b.dataset.clave === foco)?.focus();
@@ -104,7 +122,8 @@ function pintarNav() {
 const TANDA = 150;
 function tarjetas(desde, hasta) {
   const q = $('buscar').value.trim();
-  return estado.visibles.slice(desde, hasta).map((n, i) => (estado.vista.tipo === 'papelera' ? tarjetaBorrada(n, desde + i) : tarjeta(n, desde + i, q)));
+  const dibujar = { papelera: tarjetaBorrada, archivo: tarjetaArchivada }[estado.vista.tipo] ?? tarjeta;
+  return estado.visibles.slice(desde, hasta).map((n, i) => dibujar(n, desde + i, q));
 }
 function dibujarHasta(hasta) {
   const hay = $('notas').children.length;
@@ -121,14 +140,27 @@ function pintarLista(animar) {
   $('titulo-vista').textContent = vista.valor ?? t(vista.tipo);
   $('opciones-vista').hidden = vista.tipo !== 'libreta';
   $('orden').hidden = vista.tipo === 'papelera';
-  const vacio = { accesos: 'accesosVacio', papelera: 'papeleraVacia' }[vista.tipo] ?? 'vistaVacia';
-  $('resumen').textContent = visibles.length === 1 ? t('unaNota') : visibles.length ? t('nNotas', visibles.length) : q ? t('sinResultados', q) : t(vacio);
-  const foco = $('notas').contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  const vacio = { accesos: 'accesosVacio', papelera: 'papeleraVacia', archivo: 'archivoVacio' }[vista.tipo]
+    ?? (vista.tipo === 'libreta' && estado.archivo.some((n) => n.libreta === vista.valor) ? 'todasArchivadas' : 'vistaVacia');
+  const libretas = visibles.filter((n) => n.deLibreta).length;
+  const notas = visibles.length - libretas;
+  $('resumen').textContent = [
+    libretas && (libretas === 1 ? t('moUna') : t('moVarias', libretas)), notas && (notas === 1 ? t('unaNota') : t('nNotas', notas)),
+    !visibles.length && (q ? t('sinResultados', q) : t(vacio)), vista.tipo === 'libreta' && esArchivada(vista.valor) && t('libretaArchivada'),
+  ].filter(Boolean).join(' · ');
+  const conFoco = $('notas').contains(document.activeElement) ? document.activeElement : null;
+  const foco = conFoco?.closest('[data-id]')?.dataset.id;
+  const lugar = [...$('notas').children].findIndex((b) => b.contains(conFoco));
   $('notas').classList.toggle('entra', animar);
   const abierta = visibles.findIndex((n) => n.id === estado.nota?.id);
   const hasta = Math.max(animar ? TANDA : $('notas').children.length, abierta + 20, TANDA);
   $('notas').replaceChildren(...tarjetas(0, hasta));
-  if (foco) [...$('notas').children].find((b) => b.dataset.id === foco)?.focus({ preventScroll: true });
+  if (foco) {
+    const b = [...$('notas').children].find((x) => x.dataset.id === foco);
+    // Al sacar una del archivo, el foco pasa a la que queda en su lugar.
+    const queda = b ?? (vista.tipo === 'archivo' ? $('notas').children[Math.min(lugar, visibles.length - 1)] ?? $('buscar') : null);
+    (queda?.querySelector(conFoco.matches('.sacar') ? '.sacar' : '.estirado') ?? queda)?.focus({ preventScroll: true });
+  }
 }
 
 function tarjeta(n, i, q) {
@@ -141,9 +173,22 @@ function tarjeta(n, i, q) {
   n.imagen ? el('img', { src: `/archivos/${encodeURIComponent(n.libreta)}/${n.imagen}`, alt: '', loading: 'lazy', draggable: false, onerror: (e) => e.target.remove() }) : null,
   el('small', {}, el('span', { className: 'punto' }), el('span', {}, ...resaltar(n.libreta, q)), el('span', { textContent: fechaMedia(new Date(ajustes.orden === 'creado' ? n.creado || n.actualizado : n.actualizado)) }),
     n.tareas.total ? el('span', { className: 'progreso', textContent: `${n.tareas.hechas}/${n.tareas.total}` }) : null,
+    n.archivada && !(estado.vista.tipo === 'libreta' && esArchivada(estado.vista.valor)) ? el('span', { className: 'marca-archivo' }, icono('archivo'), t('marcaArchivada')) : null,
     n.acceso ? icono('estrella') : null, n.recordatorio ? icono('campana') : null));
   b.ondragstart = (e) => e.dataTransfer.setData('text/pluma', n.id);
   return b;
+}
+// En el archivo cada tarjeta se abre al tocarla y trae su botón para volver a la lista.
+function tarjetaArchivada(n, i, q) {
+  const deLibreta = n.deLibreta || n.archivada === 'libreta';
+  const titulo = n.deLibreta ? n.nombre : n.titulo;
+  const nombre = n.deLibreta ? n.nombre : n.libreta;
+  return el('div', { className: `tarjeta guardada matiz-${matiz(nombre)}`, 'data-id': n.id, style: `--i:${Math.min(i, 14)}`, 'aria-current': n.id === estado.nota?.id ? 'true' : undefined },
+    el('button', { type: 'button', className: 'estirado', onclick: () => (n.deLibreta ? irA({ tipo: 'libreta', valor: n.nombre }) : abrir(n.id)) }, n.deLibreta ? icono('libreta') : null, el('strong', {}, ...resaltar(titulo, q))),
+    el('small', {}, ...(n.deLibreta ? [el('span', { textContent: n.cantidad === 1 ? t('unaNota') : n.cantidad ? t('nNotas', n.cantidad) : t('moSinNotas') })]
+      : [el('span', { className: 'punto' }), el('span', {}, ...resaltar(n.libreta, q)), el('span', { textContent: fechaMedia(new Date(n.actualizado)) })])),
+    el('button', { type: 'button', className: 'sacar', 'aria-label': `${t(deLibreta ? 'sacarLibreta' : 'sacar')}: ${deLibreta ? nombre : titulo}`, onclick: () => (deLibreta ? archivarLibreta(nombre, false) : devolverNota(n)) },
+      icono('desarchivar'), t(deLibreta && !n.deLibreta ? 'sacarLibreta' : 'sacar')));
 }
 const tarjetaBorrada = (n, i) => el('div', { className: 'tarjeta', style: `--i:${Math.min(i, 14)}` },
   el('strong', { textContent: n.titulo }), el('small', {}, el('span', { textContent: n.libreta }), el('span', { textContent: fechaMedia(new Date(n.borrada)) })),
@@ -171,6 +216,7 @@ function menuLibreta(ancla, nombre) {
       const nueva = await api('/api/libretas', { method: 'PATCH', json: { nombre, nuevo: r.nuevo } });
       await ir({ tipo: 'libreta', valor: nueva.nombre });
     })),
+    esArchivada(nombre) ? opcionMenu('desarchivar', t('sacar'), () => archivarLibreta(nombre, false)) : opcionMenu('archivo', t('archivarLibreta'), () => archivarLibreta(nombre, true)),
     opcionMenu('papelera', t('borrarLibreta'), intentar(async () => {
       if (!(await dialogo({ titulo: t('borrarLibretaPregunta', nombre), boton: t('borrar'), peligro: true }))) return;
       await api(`/api/libretas?nombre=${encodeURIComponent(nombre)}`, { method: 'DELETE' });
@@ -178,6 +224,38 @@ function menuLibreta(ancla, nombre) {
     })),
   ]);
 }
+
+/* ---------- Archivo ---------- */
+
+const ponerArchivada = (id, archivada) => api(rutaNota(id), { method: 'PATCH', json: { archivada } });
+const ponerLibretaArchivada = (nombre, archivada) => api('/api/libretas', { method: 'PATCH', json: { nombre, archivada } });
+const archivarLibreta = intentar(async (nombre, archivada) => {
+  if (archivada && estado.nota?.libreta === nombre && !(await cerrarNota())) return;
+  await ponerLibretaArchivada(nombre, archivada);
+  if (archivada && estado.vista.tipo === 'libreta' && estado.vista.valor === nombre) await irA({ tipo: 'todas' });
+  else await refrescar();
+  if (!archivada) return void avisar(t('libretaDevuelta', nombre), { texto: t('ver'), hacer: () => irA({ tipo: 'libreta', valor: nombre }) });
+  avisar(t('libretaArchivada'), { texto: t('deshacer'), hacer: intentar(async () => { await ponerLibretaArchivada(nombre, false); await refrescar(); }) });
+});
+const devolverNota = intentar(async ({ id, libreta }) => {
+  if (id === estado.nota?.id) {
+    if (!(await ponerDatos({ archivada: false }))) return;
+  } else {
+    await ponerArchivada(id, false);
+    await refrescar();
+  }
+  avisar(t('notaDevuelta', libreta), id === estado.nota?.id ? undefined : { texto: t('ver'), hacer: () => abrir(id) });
+});
+const alternarArchivo = intentar(async () => {
+  const { nota } = estado;
+  if (!nota) return;
+  if (nota.archivada === 'libreta') return void archivarLibreta(nota.libreta, false);
+  if (nota.archivada) return void devolverNota(nota);
+  if (!(await cerrarNota())) return;
+  await ponerArchivada(nota.id, true);
+  await refrescar();
+  avisar(t('notaArchivada'), { texto: t('deshacer'), hacer: intentar(async () => { await ponerArchivada(nota.id, false); await refrescar(); await abrir(nota.id); }) });
+});
 
 const accionesMosaico = { matiz, irA, menuLibreta, nuevaLibreta };
 
@@ -338,6 +416,13 @@ function pintarDatos() {
   $('libreta-nota').lastElementChild.textContent = nota.libreta;
   $('libreta-nota').className = `ficha matiz-${matiz(nota.libreta)}`;
   $('acceso').setAttribute('aria-pressed', String(nota.acceso));
+  const sacar = t(nota.archivada === 'libreta' ? 'sacarLibreta' : nota.archivada ? 'sacar' : 'archivarNota');
+  $('archivar').replaceChildren(icono(nota.archivada ? 'desarchivar' : 'archivo'));
+  $('archivar').title = sacar;
+  $('archivar').setAttribute('aria-label', sacar);
+  $('archivada').hidden = !nota.archivada;
+  $('archivada').firstElementChild.textContent = t(nota.archivada === 'libreta' ? 'avisoLibreta' : 'avisoNota');
+  $('archivada').lastElementChild.textContent = sacar;
   $('recordatorio').setAttribute('aria-pressed', String(Boolean(nota.recordatorio)));
   $('recordatorio').title = nota.recordatorio ? `${t('recordatorio')}: ${fechaMedia(fechaDe(nota.recordatorio))}` : t('recordatorio');
   const entrada = el('input', { type: 'text', 'aria-label': t('agregarEtiqueta'), placeholder: t('agregarEtiqueta'), autocomplete: 'off' });
@@ -425,7 +510,7 @@ const nuevaNota = intentar(async () => {
   const r = await dialogo({
     titulo: t('nuevaNota'), boton: t('crear'), campos: [
       { id: 'titulo', texto: t('titulo') },
-      { id: 'libreta', texto: t('libreta'), valor: estado.vista.tipo === 'libreta' ? estado.vista.valor : estado.nota?.libreta ?? estado.libretas[0]?.nombre ?? t('primeraLibreta'), lista: estado.libretas.map((l) => l.nombre) },
+      { id: 'libreta', texto: t('libreta'), valor: [estado.vista.tipo === 'libreta' && estado.vista.valor, estado.nota?.libreta].find((l) => l && !esArchivada(l)) ?? estado.libretas[0]?.nombre ?? t('primeraLibreta'), lista: estado.libretas.map((l) => l.nombre) },
       { id: 'plantilla', texto: t('plantilla'), opciones: PLANTILLAS.map((p) => [p, t(`p${p}`)]) },
     ],
   });
@@ -436,7 +521,7 @@ const nuevaNota = intentar(async () => {
 });
 
 const abrirDiario = intentar(async (dia = diaDe(new Date())) => {
-  const id = estado.todas.find((n) => n.etiquetas.includes(`diario ${dia}`) || (['Diario', 'Diary'].includes(n.libreta) && n.id.endsWith(`/${dia}.md`)))?.id
+  const id = conArchivo().find((n) => n.etiquetas.includes(`diario ${dia}`) || (['Diario', 'Diary'].includes(n.libreta) && n.id.endsWith(`/${dia}.md`)))?.id
     ?? (await api('/api/notas', { method: 'POST', json: { titulo: dia, libreta: t('diario'), cuerpo: t('cDiario') } })).id;
   await refrescar();
   await abrir(id, { foco: true });
@@ -457,6 +542,8 @@ function pintarCalendario() {
     if (n.recordatorio) sumar(n.recordatorio, 'recordatorios', n);
     if (n.creado) sumar(diaDe(new Date(n.creado)), 'escritas', n);
   }
+  // De lo archivado solo quedan los recordatorios, que siguen avisando.
+  for (const n of estado.archivo) if (n.recordatorio) sumar(n.recordatorio, 'recordatorios', n);
   const saltar = (meses) => { estado.mes = new Date(a, m + meses, 1); pintarCalendario(); };
   const semana = [...Array(7)].map((_, i) => new Intl.DateTimeFormat(ajustes.idioma, { weekday: 'short' }).format(new Date(2024, 0, 1 + i)));
   const foco = document.activeElement?.id;
@@ -500,15 +587,16 @@ const ACCIONES = {
     $('buscar').focus();
     $('buscar').select();
   }),
-  guardar: () => guardar(), acceso: alternarAcceso, concentrar: () => estado.nota && document.body.classList.toggle('concentrado'),
+  guardar: () => guardar(), acceso: alternarAcceso, archivar: alternarArchivo, concentrar: () => estado.nota && document.body.classList.toggle('concentrado'),
   lateral: () => (matchMedia('(max-width: 960px)').matches ? document.body.classList.toggle('menu-abierto') : cambiar('panel', !ajustes.panel)),
   markdown: alternarMarkdown, siguiente: () => vecina(1), anterior: () => vecina(-1), tema: temaSiguiente, ajustes: () => abrirAjustes(),
   bloquear: intentar(() => (pin.activo ? bloquear() : abrirAjustes('seguridad'))),
 };
 function vecina(paso) {
   if (estado.vista.tipo === 'papelera') return;
-  const i = estado.visibles.findIndex((n) => n.id === estado.nota?.id);
-  const n = estado.visibles[i < 0 ? 0 : i + paso];
+  const notas = estado.visibles.filter((x) => !x.deLibreta);
+  const i = notas.findIndex((n) => n.id === estado.nota?.id);
+  const n = notas[i < 0 ? 0 : i + paso];
   if (n) abrir(n.id);
 }
 
@@ -523,12 +611,12 @@ const buscarPaleta = intentar(async () => {
   const q = $('paleta-texto').value.trim();
   const notas = q ? (await api(`/api/notas?${new URLSearchParams({ q })}`)).notas : estado.todas.slice();
   if (pedido !== paleta.pedido) return;
-  // Primero las que coinciden en el título.
-  if (q) notas.sort((a, b) => Number(normalizar(b.titulo).includes(normalizar(q))) - Number(normalizar(a.titulo).includes(normalizar(q))));
+  // Primero las que coinciden en el título, y al final lo archivado.
+  if (q) notas.sort((a, b) => Number(normalizar(b.titulo).includes(normalizar(q))) - Number(normalizar(a.titulo).includes(normalizar(q)))).sort((a, b) => Boolean(a.archivada) - Boolean(b.archivada));
   const acciones = Object.entries(ATAJOS).filter(([a, [, clave]]) => a !== 'paleta' && normalizar(t(clave)).includes(normalizar(q)));
   const opcion = (hacer, ...hijos) => el('button', { type: 'button', role: 'option', tabIndex: -1, onclick: () => { $('paleta').close(); hacer(); } }, ...hijos);
-  const filasNotas = notas.slice(0, q ? 20 : 6).map((n) => opcion(() => abrir(n.id), icono('todas'), el('span', {}, el('strong', {}, ...resaltar(n.titulo, q)), el('small', {}, ...(q && !n.privada ? resaltar(n.extracto, q) : [n.libreta])))));
-  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', mosaico: 'mosaico', analizar: 'analizar', acceso: 'estrella', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown', bloquear: 'candado' }[a] ?? 'siguiente'),
+  const filasNotas = notas.slice(0, q ? 20 : 6).map((n) => opcion(() => abrir(n.id), icono(n.archivada ? 'archivo' : 'todas'), el('span', {}, el('strong', {}, ...resaltar(n.titulo, q)), el('small', {}, ...(n.archivada ? [`${t('marcaArchivada')} · `] : []), ...(q && !n.privada ? resaltar(n.extracto, q) : [n.libreta])))));
+  const filasAcciones = acciones.map(([a, [, clave]]) => opcion(ACCIONES[a], icono({ nueva: 'nueva', diario: 'diario', calendario: 'calendario', mosaico: 'mosaico', analizar: 'analizar', acceso: 'estrella', archivar: 'archivo', tema: 'tema', ajustes: 'ajustes', concentrar: 'concentrar', markdown: 'markdown', bloquear: 'candado' }[a] ?? 'siguiente'),
     el('span', {}, ...resaltar(t(clave), q)), el('kbd', { textContent: verAtajo(atajo(a)) })));
   paleta.filas = [...filasNotas, ...filasAcciones];
   paleta.indice = 0;
@@ -595,7 +683,7 @@ async function mirarNube() {
 // Cuenta qué notas llegaron del otro equipo. Las nuevas también avisan fuera de la ventana.
 function avisarLlegadas(lotes) {
   // Git puede recordar otras mayúsculas en el nombre de la libreta.
-  const existe = (id) => estado.todas.find((n) => n.id.toLowerCase() === id.toLowerCase());
+  const existe = (id) => conArchivo().find((n) => n.id.toLowerCase() === id.toLowerCase());
   const sinAvisar = (id) => !(Date.now() - avisadas.get(id) < 600_000);
   const nuevas = [...new Set(lotes.flatMap((l) => l.nuevas))].filter((id) => existe(id) && sinAvisar(id));
   const todas = [...new Set([...nuevas, ...lotes.flatMap((l) => l.cambiadas)])].filter((id) => existe(id) && sinAvisar(id));
@@ -635,7 +723,7 @@ function revisarRecordatorios() {
   const hoy = diaDe(new Date());
   const [dia, ...vistas] = JSON.parse(localStorage.getItem('pluma-avisos') ?? '[]');
   const ya = new Set(dia === hoy ? vistas : []);
-  const pendientes = estado.todas.filter((n) => n.recordatorio && n.recordatorio <= hoy && !ya.has(n.id));
+  const pendientes = conArchivo().filter((n) => n.recordatorio && n.recordatorio <= hoy && !ya.has(n.id));
   if (!pendientes.length) return;
   localStorage.setItem('pluma-avisos', JSON.stringify([hoy, ...ya, ...pendientes.map((n) => n.id)]));
   const texto = pendientes.length === 1 ? t('recordatorioHoy', pendientes[0].titulo) : t('recordatoriosHoy', pendientes.length);
@@ -692,6 +780,8 @@ $('opciones-vista').onclick = () => menuLibreta($('opciones-vista'), estado.vist
 $('orden').onchange = (e) => { cambiar('orden', e.target.value); refrescar({ animar: true }).catch(() => {}); };
 $('volver').onclick = async () => { if (await cerrarNota()) refrescar().catch(() => {}); };
 $('acceso').onclick = alternarAcceso;
+$('archivar').onclick = alternarArchivo;
+$('archivada').lastElementChild.onclick = alternarArchivo;
 $('modo-md').onclick = alternarMarkdown;
 $('concentrar').onclick = ACCIONES.concentrar;
 $('borrar').onclick = borrarNota;
@@ -772,7 +862,7 @@ if (conPin) {
 vigilar(() => guardar());
 await intentar(() => refrescar({ animar: true }))();
 const inicial = decodeURIComponent(location.hash.slice(1));
-if (inicial && estado.todas.some((n) => n.id === inicial)) await abrir(inicial);
+if (inicial && conArchivo().some((n) => n.id === inicial)) await abrir(inicial);
 mirarNube();
 setTimeout(revisarRecordatorios, 1800);
 setInterval(revisarRecordatorios, 600_000);

@@ -113,8 +113,8 @@ export function crearServidor(carpeta, { sincronizador = null, rutaPin = path.jo
     }
     if (operacion === 'POST /api/libretas') return json(await almacen.crearLibreta((await leerJson(req)).nombre), 201);
     if (operacion === 'PATCH /api/libretas') {
-      const { nombre, nuevo } = await leerJson(req);
-      return json(await almacen.renombrarLibreta(nombre, nuevo));
+      const { nombre, nuevo, archivada } = await leerJson(req);
+      return json(await (archivada === undefined ? almacen.renombrarLibreta(nombre, nuevo) : almacen.archivarLibreta(nombre, archivada)));
     }
     if (operacion === 'DELETE /api/libretas') {
       await almacen.borrarLibreta(url.searchParams.get('nombre') ?? '');

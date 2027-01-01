@@ -21,7 +21,7 @@ export const ATAJOS = {
   paleta: ['Mod+K', 'buscarTodo'], nueva: ['Mod+N', 'nuevaNota'], diario: ['Mod+Shift+D', 'notaDelDia'], calendario: ['Mod+Shift+A', 'calendario'], analizar: ['Mod+Shift+E', 'analizarLibretas'], mosaico: ['Mod+Shift+O', 'mosaico'],
   buscar: ['Mod+Shift+F', 'buscarLista'], guardar: ['Mod+S', 'guardarAhora'], acceso: ['Mod+D', 'accesoDirecto'], concentrar: ['F9', 'concentracion'],
   lateral: ['Mod+\\', 'barraLateral'], markdown: ['Mod+Shift+M', 'modoMarkdown'], siguiente: ['Alt+ArrowDown', 'notaSiguiente'],
-  anterior: ['Alt+ArrowUp', 'notaAnterior'], tema: ['Mod+Shift+T', 'temaSiguiente'], ajustes: ['Mod+,', 'ajustes'], bloquear: ['Mod+Shift+L', 'bloquearAhora'],
+  anterior: ['Alt+ArrowUp', 'notaAnterior'], tema: ['Mod+Shift+T', 'temaSiguiente'], ajustes: ['Mod+,', 'ajustes'], bloquear: ['Mod+Shift+L', 'bloquearAhora'], archivar: ['Mod+Shift+J', 'archivarNota'],
 };
 const RESERVADOS = new Set(['B', 'I', 'U', 'E', 'Z', 'Y', 'A', 'C', 'V', 'X', 'Shift+S', 'Shift+H', 'Shift+Z', 'Shift+B', 'Shift+7', 'Shift+8', 'Shift+9', 'Alt+0', 'Alt+1', 'Alt+2', 'Alt+3', 'Alt+C', ',', '.'].map((k) => `Mod+${k}`));
 RESERVADOS.delete('Mod+,');
@@ -118,7 +118,7 @@ export function temaSiguiente() {
 
 const SECCIONES = ['general', 'apariencia', 'seguridad', 'atajos', 'acerca'];
 const GRUPOS_ATAJOS = {
-  gNotas: ['nueva', 'diario', 'guardar', 'acceso', 'siguiente', 'anterior'],
+  gNotas: ['nueva', 'diario', 'guardar', 'acceso', 'archivar', 'siguiente', 'anterior'],
   gBuscar: ['paleta', 'buscar', 'calendario', 'mosaico', 'analizar'],
   gVista: ['concentrar', 'lateral', 'markdown', 'tema', 'ajustes', 'bloquear'],
 };

@@ -547,3 +547,15 @@ label.fila { cursor: pointer; }
 @keyframes tarjeta-nube { from { opacity: 0; transform: translateY(14px) scale(.94); } }
 @keyframes flecha-nube { from { opacity: 0; transform: translateY(var(--desde, 26px)); } }
 @media (max-width: 700px) { #aviso-nube { inset: auto 16px 84px auto; } }
+
+/* Archivo */
+.marca-archivo { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.tarjeta.guardada { position: relative; }
+.tarjeta.guardada:hover { background: var(--alto); }
+.guardada > .estirado { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; background: none; text-align: left; transform: none; }
+.guardada > .estirado::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.guardada > .estirado:focus-visible { outline: 0; } .guardada > .estirado:focus-visible::after { outline: 2px solid var(--acento); outline-offset: -2px; }
+.guardada > .estirado svg { flex: none; width: 17px; height: 17px; color: var(--matiz); }
+.guardada > .sacar { position: relative; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; }
+.guardada > .sacar svg { width: 15px; height: 15px; }
+#archivada { border-color: var(--linea); background: color-mix(in srgb, var(--alto) 45%, transparent); }

@@ -60,7 +60,7 @@ function ponerCampo(campos, nombre, valor) {
   if (i >= 0) campos.splice(i + 1, lineasDe(campos, i));
   if (valor === null) {
     if (i >= 0) campos.splice(i, 1);
-  } else if (i < 0) campos.push(`${nombre}: ${valor}`);
+  } else if (i < 0) campos[nombre === 'archivada' ? 'unshift' : 'push'](`${nombre}: ${valor}`); // lejos de «actualizado», para que git una archivar aquí y editar en el otro equipo
   else campos[i] = `${nombre}: ${valor}`;
 }
 
@@ -76,6 +76,7 @@ const datosDe = (campos) => ({
   etiquetas: leerLista(campos, 'etiquetas'),
   acceso: leerCampo(campos, 'acceso_directo') === 'true',
   recordatorio: leerFecha(campos, 'recordatorio').slice(0, 10),
+  archivada: leerCampo(campos, 'archivada') === 'true',
 });
 
 // Las notas con estas etiquetas no muestran su contenido en las listas.
@@ -97,7 +98,8 @@ function cambiarEnlaces(cuerpo, libreta, nueva) {
 
 const SELLO = /\.(\d{4}-\d\d-\d\dT)(\d\d)-(\d\d)-(\d\d)-(\d+Z)-[0-9a-f]{4}\.md$/;
 // Archivos que dejan Finder, Windows o la sincronización: no cuentan como contenido de una libreta.
-const DEL_SISTEMA = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini|\.gitkeep)$/i;
+const ARCHIVADA = '.archivada'; // este archivo vacío marca una libreta archivada, y viaja con ella
+const DEL_SISTEMA = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini|\.gitkeep|\.archivada)$/i;
 const enUnaLinea = (t) => t.replace(/\s+/g, ' ').trim();
 
 // En Windows, un antivirus o git pueden tener el archivo tomado un instante.
@@ -197,6 +199,15 @@ export function crearAlmacen(carpeta) {
     return entradas.filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name);
   }
 
+  const libretaArchivada = (nombre) => fs.stat(path.join(raiz, nombre, ARCHIVADA)).then(() => true, () => false);
+  async function libretasArchivadas() {
+    const nombres = await libretas();
+    const marcas = await Promise.all(nombres.map(libretaArchivada));
+    return new Set(nombres.filter((_, i) => marcas[i]));
+  }
+  // Por qué está en el archivo: 'libreta' si lo está toda su libreta, 'nota' si solo ella, '' si no lo está.
+  const motivo = (propia, deLibreta) => (deLibreta ? 'libreta' : propia ? 'nota' : '');
+
   async function todas() {
     await mezcla;
     const grupos = await Promise.all((await libretas()).map(async (libreta) => {
@@ -208,13 +219,17 @@ export function crearAlmacen(carpeta) {
   }
 
   async function analisis() {
-    const nombres = await libretas();
+    // Lo archivado ya está ordenado: no se cuenta ni recibe sugerencias.
+    const notas = await todas();
+    const archivadas = await libretasArchivadas();
+    const activas = notas.filter((n) => !n.archivada && !archivadas.has(n.libreta));
+    const nombres = (await libretas()).filter((l) => !archivadas.has(l) && (activas.some((n) => n.libreta === l) || !notas.some((n) => n.libreta === l)));
     const pesos = await Promise.all(nombres.map(async (l) => {
       const archivos = await fs.readdir(path.join(raiz, l, 'adjuntos'), { withFileTypes: true, recursive: true }).catch(() => []);
       return Promise.all(archivos.filter((a) => a.isFile()).map((a) => fs.stat(path.join(a.parentPath ?? a.path, a.name)).then((x) => x.size, () => 0)));
     }));
     const tamanos = pesos.flat();
-    return analizar(await todas(), nombres, { cantidad: tamanos.length, bytes: tamanos.reduce((s, x) => s + x, 0) });
+    return analizar(activas, nombres, { cantidad: tamanos.length, bytes: tamanos.reduce((s, x) => s + x, 0) });
   }
 
   function extracto(nota, palabra) {
@@ -226,17 +241,20 @@ export function crearAlmacen(carpeta) {
 
   async function listar({ q = '', libreta = '', etiqueta = '' } = {}) {
     const notas = await todas();
+    const archivadas = await libretasArchivadas();
+    const archivo = (n) => motivo(n.archivada, archivadas.has(n.libreta));
     const conteo = Object.fromEntries((await libretas()).map((l) => [l, 0]));
-    for (const n of notas) conteo[n.libreta]++;
+    // Una libreta activa cuenta sus notas activas; una archivada, todas.
+    for (const n of notas) if (archivo(n) !== 'nota') conteo[n.libreta]++;
     const porEtiqueta = Object.create(null); // sin esto, «constructor» no se cuenta bien
-    for (const n of notas) for (const e of n.etiquetas) porEtiqueta[e] = (porEtiqueta[e] ?? 0) + 1;
+    for (const n of notas) if (!archivo(n)) for (const e of n.etiquetas) porEtiqueta[e] = (porEtiqueta[e] ?? 0) + 1;
     const ordenar = (conteos) => Object.entries(conteos)
       .map(([nombre, cantidad]) => ({ nombre, cantidad }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const palabras = normalizar(q).split(/\s+/).filter(Boolean);
     return {
       total: notas.length,
-      libretas: ordenar(conteo),
+      libretas: ordenar(conteo).map((l) => ({ ...l, archivada: archivadas.has(l.nombre) })),
       etiquetas: ordenar(porEtiqueta),
       notas: notas
         .filter((n) => (!libreta || n.libreta === libreta)
@@ -244,7 +262,7 @@ export function crearAlmacen(carpeta) {
         .sort((a, b) => b.actualizado.localeCompare(a.actualizado))
         .map((n) => ({
           id: n.id, libreta: n.libreta, titulo: n.titulo, creado: n.creado, etiquetas: n.etiquetas,
-          acceso: n.acceso, recordatorio: n.recordatorio, privada: n.privada, imagen: n.privada ? '' : n.imagen, tareas: n.tareas,
+          archivada: archivo(n), acceso: n.acceso, recordatorio: n.recordatorio, privada: n.privada, imagen: n.privada ? '' : n.imagen, tareas: n.tareas,
           actualizado: n.actualizado, extracto: extracto(n, palabras[0]),
         })),
     };
@@ -254,11 +272,13 @@ export function crearAlmacen(carpeta) {
     await mezcla;
     const texto = await fs.readFile(await rutaNota(id), 'utf8');
     const { campos, cuerpo } = separar(texto);
+    const datos = datosDe(campos);
     return {
       id, cuerpo, version: hash(texto),
       libreta: id.split('/')[0],
       titulo: leerCampo(campos, 'titulo') || id.split('/')[1].slice(0, -3),
-      ...datosDe(campos),
+      ...datos,
+      archivada: motivo(datos.archivada, await libretaArchivada(id.split('/')[0])),
       actualizado: leerFecha(campos, 'actualizado'),
     };
   }
@@ -366,7 +386,7 @@ export function crearAlmacen(carpeta) {
     return leer(await escribirNueva(carpetaLibreta, base, unir(campos, `# ${limpio}\n\n${cuerpo}`)));
   });
 
-  // Cambia etiquetas, acceso directo, recordatorio o libreta sin tocar la fecha de actualización.
+  // Cambia etiquetas, acceso directo, archivo, recordatorio o libreta sin tocar la fecha de actualización.
   const cambiar = (id, cambios) => enFila(async () => {
     const ruta = await rutaNota(id);
     const actual = await fs.readFile(ruta, 'utf8');
@@ -381,6 +401,7 @@ export function crearAlmacen(carpeta) {
       ponerCampo(campos, 'etiquetas', lista.length ? JSON.stringify(lista) : null);
     }
     if ('acceso' in cambios) ponerCampo(campos, 'acceso_directo', cambios.acceso ? 'true' : null);
+    if ('archivada' in cambios) ponerCampo(campos, 'archivada', cambios.archivada ? 'true' : null);
     if ('recordatorio' in cambios) {
       if (cambios.recordatorio && !/^\d{4}-\d\d-\d\d$/.test(cambios.recordatorio)) throw new ErrorPluma(400, 'Fecha no válida');
       ponerCampo(campos, 'recordatorio', cambios.recordatorio || null);
@@ -487,11 +508,20 @@ export function crearAlmacen(carpeta) {
     return { nombre: limpio };
   });
 
+  const archivarLibreta = (nombre, archivada) => enFila(async () => {
+    const marca = path.join(await rutaLibreta(nombre), ARCHIVADA);
+    if (archivada) await fs.writeFile(marca, '');
+    else await fs.rm(marca, { force: true });
+    return { nombre, archivada: Boolean(archivada) };
+  });
+
   const borrarLibreta = (nombre) => enFila(async () => {
     const ruta = await rutaLibreta(nombre);
     const quedan = (await fs.readdir(ruta)).filter((n) => !DEL_SISTEMA.test(n));
     if (quedan.some((n) => n !== 'adjuntos')) {
-      throw new ErrorPluma(409, 'La libreta tiene notas. Muévelas o bórralas primero');
+      const suyas = (await todas()).filter((n) => n.libreta === nombre);
+      // Con todas sus notas en el archivo la libreta se ve vacía: se explica por qué no se borra.
+      throw new ErrorPluma(409, suyas.length && suyas.every((n) => n.archivada) ? 'La libreta tiene notas en el archivo. Muévelas o bórralas primero' : 'La libreta tiene notas. Muévelas o bórralas primero');
     }
     if (quedan.length) {
       const papelera = path.join(raiz, '.papelera', nombre);
@@ -559,6 +589,6 @@ export function crearAlmacen(carpeta) {
 
   return {
     leerAjustes, guardarAjustes, raiz, listar, leer, guardar, crear, cambiar, borrar, resolver, adjuntar,
-    crearLibreta, renombrarLibreta, borrarLibreta, papelera, restaurar, analisis, enExclusiva,
+    crearLibreta, renombrarLibreta, archivarLibreta, borrarLibreta, papelera, restaurar, analisis, enExclusiva,
   };
 }

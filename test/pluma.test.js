@@ -338,6 +338,53 @@ test('una libreta que solo tiene archivos del sistema se puede borrar', async (t
   await assert.rejects(a.borrarLibreta('B'), /tiene notas/);
 });
 
+test('archivar una nota la saca de las cuentas sin cambiar su fecha ni su lugar', async (t) => {
+  const [a, raiz] = await almacenNuevo(t);
+  const uno = await a.crear({ libreta: 'A', titulo: 'Uno', cuerpo: 'perro', etiquetas: ['x'] });
+  await a.crear({ libreta: 'A', titulo: 'Dos', cuerpo: 'perro' });
+  const ver = async (q) => (await a.listar({ q })).notas.find((n) => n.id === uno.id);
+  assert.equal((await ver()).archivada, '');
+  const archivada = await a.cambiar(uno.id, { archivada: true });
+  assert.equal(archivada.archivada, 'nota');
+  assert.equal(archivada.actualizado, uno.actualizado);
+  assert.equal(archivada.id, uno.id);
+  const lista = await a.listar();
+  assert.deepEqual(lista.libretas, [{ nombre: 'A', cantidad: 1, archivada: false }]);
+  assert.deepEqual(lista.etiquetas, []);
+  assert.equal((await ver('perro')).archivada, 'nota'); // se sigue encontrando
+  assert.equal((await a.analisis()).totales.notas, 1);
+  // Editarla no la saca del archivo.
+  assert.equal((await a.guardar(uno.id, { titulo: 'Uno', cuerpo: 'gato', version: archivada.version })).archivada, 'nota');
+  assert.equal((await a.cambiar(uno.id, { archivada: false })).archivada, '');
+  assert.doesNotMatch(await fs.readFile(path.join(raiz, uno.id), 'utf8'), /archivada/);
+});
+
+test('archivar una libreta archiva sus notas, sigue a sus cambios de nombre y se puede deshacer', async (t) => {
+  const [a] = await almacenNuevo(t);
+  const { id } = await a.crear({ libreta: 'A', titulo: 'Uno' });
+  const sola = await a.crear({ libreta: 'A', titulo: 'Dos' });
+  await a.cambiar(sola.id, { archivada: true });
+  await assert.rejects(a.archivarLibreta('No existe', true), /no existe/);
+  await a.archivarLibreta('A', true);
+  assert.equal((await a.leer(id)).archivada, 'libreta');
+  await a.renombrarLibreta('A', 'B');
+  const lista = await a.listar();
+  assert.deepEqual(lista.libretas, [{ nombre: 'B', cantidad: 2, archivada: true }]);
+  assert.ok(lista.notas.every((n) => n.archivada === 'libreta'));
+  assert.deepEqual([(await a.analisis()).totales.notas, (await a.analisis()).totales.libretas], [0, 0]);
+  await a.archivarLibreta('B', false);
+  assert.equal((await a.leer('B/Uno.md')).archivada, '');
+  assert.equal((await a.leer('B/Dos.md')).archivada, 'nota'); // la que se archivó sola sigue archivada
+  // Con todo en el archivo no se sugiere borrarla, y borrarla explica por qué no se puede.
+  await a.cambiar('B/Uno.md', { archivada: true });
+  assert.deepEqual((await a.analisis()).sugerencias, []);
+  await assert.rejects(a.borrarLibreta('B'), /en el archivo/);
+  await a.crearLibreta('Vacía');
+  await a.archivarLibreta('Vacía', true);
+  await a.borrarLibreta('Vacía');
+  assert.equal((await a.listar()).libretas.length, 1);
+});
+
 test('una nota con fechas ilegibles no rompe la lista ni pierde lo escrito', async (t) => {
   const [a, raiz] = await almacenNuevo(t);
   await fs.mkdir(path.join(raiz, 'A'));
