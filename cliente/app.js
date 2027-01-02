@@ -121,11 +121,26 @@ function pintarNav() {
     enlace('calendario', undefined, t('calendario'), 'calendario'),
     titulo(t('libretas'), el('button', { type: 'button', className: 'icono', 'aria-label': t('nuevaLibreta'), title: t('nuevaLibreta'), onclick: nuevaLibreta }, icono('agregar'))),
     ...estado.libretas.map((l) => enlace('libreta', l.nombre, l.nombre, 'libreta', l.cantidad)),
-    ...(estado.etiquetas.length ? [titulo(t('etiquetas')), ...estado.etiquetas.map((e) => enlace('etiqueta', e.nombre, e.nombre, 'etiqueta', e.cantidad))] : []),
+    ...(estado.etiquetas.length ? grupoEtiquetas(estado.etiquetas.map((e) => enlace('etiqueta', e.nombre, e.nombre, 'etiqueta', e.cantidad))) : []),
     enlace('archivo', undefined, t('archivo'), 'archivo', enArchivo || undefined),
     enlace('papelera', undefined, t('papelera'), 'papelera'),
   );
   if (foco) [...$('navegacion').querySelectorAll('button')].find((b) => b.dataset.clave === foco)?.focus();
+}
+
+// El título pliega y despliega las etiquetas; plegado, muestra cuántas hay.
+function grupoEtiquetas(enlaces) {
+  const grupo = el('div', { id: 'grupo-etiquetas' }, el('div', {}, ...enlaces));
+  const b = el('button', { type: 'button', className: 'plegable', 'data-clave': 'plegar:etiquetas', 'aria-controls': 'grupo-etiquetas' },
+    icono('siguiente'), el('span', { textContent: t('etiquetas') }), el('small', { textContent: enlaces.length }));
+  const poner = () => {
+    b.setAttribute('aria-expanded', String(ajustes.verEtiquetas));
+    b.title = t(ajustes.verEtiquetas ? 'plegarEtiquetas' : 'verEtiquetas');
+    grupo.inert = !ajustes.verEtiquetas;
+  };
+  b.onclick = () => { cambiar('verEtiquetas', !ajustes.verEtiquetas); poner(); };
+  poner();
+  return [el('h3', {}, b), grupo];
 }
 
 // Las tarjetas se dibujan por tandas al bajar: con miles de notas, todas a la vez trabarían la búsqueda.

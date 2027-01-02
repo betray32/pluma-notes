@@ -27,13 +27,13 @@ const RESERVADOS = new Set(['B', 'I', 'U', 'E', 'Z', 'Y', 'A', 'C', 'V', 'X', 'S
 RESERVADOS.delete('Mod+,');
 
 const LETRA = [14, 22];
-const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, panel: true, orden: 'actualizado', autobloqueo: 0, atajos: {}, ignoradas: [] };
+const PREDETERMINADOS = { tema: 'electrico', idioma: /^es/i.test(navigator.language) ? 'es' : 'en', letra: 17, ancho: 'normal', animar: true, buho: true, panel: true, verEtiquetas: true, orden: 'actualizado', autobloqueo: 0, atajos: {}, ignoradas: [] };
 // El archivo se puede editar a mano o dañar: lo que no sirve se ignora.
 const uno = (...valores) => (x) => valores.includes(x);
 const siONo = uno(true, false);
 const VALIDOS = {
   tema: (x) => TEMAS.some(([id]) => id === x), idioma: uno('es', 'en'), letra: (x) => Number.isInteger(x) && x >= LETRA[0] && x <= LETRA[1],
-  ancho: uno('normal', 'amplio'), animar: siONo, buho: siONo, panel: siONo, orden: uno('actualizado', 'creado', 'titulo'), autobloqueo: uno(0, 1, 5, 15, 30, 60),
+  ancho: uno('normal', 'amplio'), animar: siONo, buho: siONo, panel: siONo, verEtiquetas: siONo, orden: uno('actualizado', 'creado', 'titulo'), autobloqueo: uno(0, 1, 5, 15, 30, 60),
   atajos: (x) => Boolean(x) && !Array.isArray(x) && typeof x === 'object' && Object.values(x).every((v) => typeof v === 'string'),
   ignoradas: (x) => Array.isArray(x) && x.every((v) => typeof v === 'string'),
 };

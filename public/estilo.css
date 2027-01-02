@@ -107,6 +107,12 @@ input, select { background: var(--panel); border: 1px solid var(--linea); border
 #navegacion h3 { display: flex; align-items: center; min-height: 32px; margin: 14px 0 4px 10px; font-size: 14px; color: var(--suave); }
 #navegacion h3 span { flex: 1; }
 #navegacion h3 .icono { width: 30px; height: 30px; }
+#navegacion h3 .plegable { gap: 6px; min-height: 32px; width: calc(100% + 10px); margin-left: -10px; font-weight: inherit; color: inherit; } .plegable small { font-weight: 400; } #grupo-etiquetas button { outline-offset: -2px; }
+.plegable svg { width: 16px; height: 16px; transition: transform .25s; } .plegable[aria-expanded=true] svg { transform: rotate(90deg); }
+.plegable small { transition: opacity .2s; } .plegable[aria-expanded=true] small { opacity: 0; }
+#grupo-etiquetas { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.2, .7, .2, 1), opacity .2s; } #grupo-etiquetas > div { min-height: 0; overflow: hidden; }
+#grupo-etiquetas[inert] { grid-template-rows: 0fr; opacity: 0; }
+#navegacion h3:has([aria-expanded=false]):has(+ div [aria-current]) { color: var(--acento); } /* la etiqueta abierta está escondida aquí */
 .pie { border-top: 1px solid var(--linea); padding-top: 8px; }
 
 /* Lista */

@@ -9,7 +9,7 @@ A desktop notes app for Windows and macOS. Every note is a plain Markdown file i
 ## Features
 
 - **Rich editor**: headings, text sizes, colors, highlights, checklists, tables, images, attachments and code blocks with syntax colors. Type `/` to insert.
-- **Notebooks, tags and shortcuts**: create, rename, move, drag and delete. Deleted notes go to a trash you can restore from.
+- **Notebooks, tags and shortcuts**: create, rename, move, drag and delete. The tag list folds away when you don't need it. Deleted notes go to a trash you can restore from.
 - **Archive**: put away a note or a whole notebook without deleting it. Archived notes leave your lists but stay searchable, and come back in one click.
 - **Search and command palette**: finds text in every note, with or without accents. Open it with `Ctrl+K` or `⌘K`.
 - **Notebook board**: every notebook as a tile with its latest notes, plus a sidebar that folds into icons.
