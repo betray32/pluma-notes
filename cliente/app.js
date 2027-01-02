@@ -1,5 +1,6 @@
 import { abrirAjustes, accionDe, ajustes, ATAJOS, atajo, cambiar, cargarAjustes, cuandoCambie, temaSiguiente, verAtajo } from './ajustes.js';
 import { pintarAnalisis, prepararAnalisis } from './analisis.js';
+import { pintarArmario } from './armario.js';
 import { bloqueada, bloquear, desbloquear, mirarPin, pin, vigilar } from './bloqueo.js';
 import { animarBuho, crearBuho } from './buho.js';
 import { abrirEditor, cambiarId, cerrarEditor, enfocar, enMarkdown, leerCuerpo, marcarGuardado, pintarBarra, sinCambios } from './editor.js';
@@ -69,6 +70,7 @@ async function refrescar({ animar = false } = {}) {
   pintarLista(animar);
   if (tipo === 'calendario') pintarCalendario();
   if (tipo === 'mosaico') pintarMosaico(estado, accionesMosaico, { entera: animar });
+  if (tipo === 'archivo') pintarArmario(estado, accionesArmario, { entera: animar });
 }
 
 function ir(vista) {
@@ -119,11 +121,11 @@ function pintarNav() {
       type: 'button', className: 'sub', 'data-clave': `nota:${n.id}`, 'aria-current': n.id === estado.nota?.id ? 'true' : undefined, onclick: () => abrir(n.id),
     }, el('span', { textContent: n.titulo }))),
     enlace('calendario', undefined, t('calendario'), 'calendario'),
+    enlace('archivo', undefined, t('archivo'), 'archivo', enArchivo || undefined),
+    enlace('papelera', undefined, t('papelera'), 'papelera'),
     titulo(t('libretas'), el('button', { type: 'button', className: 'icono', 'aria-label': t('nuevaLibreta'), title: t('nuevaLibreta'), onclick: nuevaLibreta }, icono('agregar'))),
     ...estado.libretas.map((l) => enlace('libreta', l.nombre, l.nombre, 'libreta', l.cantidad)),
     ...(estado.etiquetas.length ? grupoEtiquetas(estado.etiquetas.map((e) => enlace('etiqueta', e.nombre, e.nombre, 'etiqueta', e.cantidad))) : []),
-    enlace('archivo', undefined, t('archivo'), 'archivo', enArchivo || undefined),
-    enlace('papelera', undefined, t('papelera'), 'papelera'),
   );
   if (foco) [...$('navegacion').querySelectorAll('button')].find((b) => b.dataset.clave === foco)?.focus();
 }
@@ -212,8 +214,8 @@ function tarjetaArchivada(n, i, q) {
     el('button', { type: 'button', className: 'estirado', onclick: () => (n.deLibreta ? irA({ tipo: 'libreta', valor: n.nombre }) : abrir(n.id)) }, n.deLibreta ? icono('libreta') : null, el('strong', {}, ...resaltar(titulo, q))),
     el('small', {}, ...(n.deLibreta ? [el('span', { textContent: n.cantidad === 1 ? t('unaNota') : n.cantidad ? t('nNotas', n.cantidad) : t('moSinNotas') })]
       : [el('span', { className: 'punto' }), el('span', {}, ...resaltar(n.libreta, q)), el('span', { textContent: fechaMedia(new Date(n.actualizado)) })])),
-    el('button', { type: 'button', className: 'sacar', 'aria-label': `${t(deLibreta ? 'sacarLibreta' : 'sacar')}: ${deLibreta ? nombre : titulo}`, onclick: () => (deLibreta ? archivarLibreta(nombre, false) : devolverNota(n)) },
-      icono('desarchivar'), t(deLibreta && !n.deLibreta ? 'sacarLibreta' : 'sacar')));
+    el('button', { type: 'button', className: 'sacar icono', title: t(deLibreta ? 'sacarLibreta' : 'sacar'), 'aria-label': `${t(deLibreta ? 'sacarLibreta' : 'sacar')}: ${deLibreta ? nombre : titulo}`, onclick: () => (deLibreta ? archivarLibreta(nombre, false) : devolverNota(n)) },
+      icono('desarchivar')));
 }
 const tarjetaBorrada = (n, i) => el('div', { className: 'tarjeta', style: `--i:${Math.min(i, 14)}` },
   el('strong', { textContent: n.titulo }), el('small', {}, el('span', { textContent: n.libreta }), el('span', { textContent: fechaMedia(new Date(n.borrada)) })),
@@ -283,6 +285,7 @@ const alternarArchivo = intentar(async () => {
 });
 
 const accionesMosaico = { matiz, irA, menuLibreta, nuevaLibreta };
+const accionesArmario = { matiz, irA, abrir: (id) => abrir(id), menuLibreta, archivarLibreta, devolverNota, crearBuho };
 
 /* ---------- Nota abierta y guardado automático ---------- */
 
@@ -385,14 +388,16 @@ function mostrarZona() {
   const calendario = !estado.nota && estado.vista.tipo === 'calendario';
   const analisis = !estado.nota && estado.vista.tipo === 'analisis';
   const mosaico = !estado.nota && estado.vista.tipo === 'mosaico';
-  document.body.classList.toggle('en-mosaico', mosaico);
+  const armario = !estado.nota && estado.vista.tipo === 'archivo';
+  document.body.classList.toggle('en-mosaico', mosaico || armario);
+  $('armario').hidden = !armario;
   $('mosaico').hidden = !mosaico;
-  document.body.classList.toggle('con-nota', Boolean(estado.nota) || calendario || analisis || mosaico);
+  document.body.classList.toggle('con-nota', Boolean(estado.nota) || calendario || analisis || mosaico || armario);
   $('analisis').hidden = !analisis;
   $('analizar').setAttribute('aria-current', estado.vista.tipo === 'analisis' ? 'page' : 'false');
   $('nota').hidden = !estado.nota;
   $('calendario').hidden = !calendario;
-  $('vacio').hidden = Boolean(estado.nota) || calendario || analisis || mosaico;
+  $('vacio').hidden = Boolean(estado.nota) || calendario || analisis || mosaico || armario;
   if (!estado.nota) document.body.classList.remove('concentrado');
 }
 
@@ -611,6 +616,7 @@ const ACCIONES = {
   buscar: intentar(async () => {
     document.body.classList.remove('concentrado');
     if (!estado.nota && estado.vista.tipo === 'mosaico') return void $('mo-filtro').focus();
+    if (!estado.nota && estado.vista.tipo === 'archivo') return void $('ar-filtro').focus();
     // En ventanas angostas la lista queda detrás de lo que esté abierto.
     if (!$('lista').checkVisibility()) await irA({ tipo: 'todas' });
     $('buscar').focus();
@@ -793,6 +799,7 @@ cuandoCambie((clave) => {
   if (estado.vista.tipo === 'calendario') pintarCalendario();
   if (estado.vista.tipo === 'analisis') pintarAnalisis();
   if (estado.vista.tipo === 'mosaico') pintarMosaico(estado, accionesMosaico, { entera: true });
+  if (estado.vista.tipo === 'archivo') pintarArmario(estado, accionesArmario, { entera: true });
 });
 
 prepararAnalisis({ crearBuho, abrir, irA, refrescar });

@@ -1,5 +1,5 @@
 const es = {
-  archivo: 'Archivo', archivoVacio: 'Lo que archives aparece aquí', archivarNota: 'Archivar nota', archivarLibreta: 'Archivar libreta', sacar: 'Sacar del archivo', sacarLibreta: 'Sacar la libreta del archivo', marcaArchivada: 'Archivada',
+  archivo: 'Archivo', archivoVacio: 'Lo que archives aparece aquí', arPista: 'Guarda una nota con el ícono de la caja, o una libreta entera desde su menú. Nada se borra y el buscador las sigue encontrando.', arBuscar: 'Buscar en el archivo', arSacar: 'Sacar', archivarNota: 'Archivar nota', archivarLibreta: 'Archivar libreta', sacar: 'Sacar del archivo', sacarLibreta: 'Sacar la libreta del archivo', marcaArchivada: 'Archivada',
   notaArchivada: 'Nota archivada', libretaArchivada: 'Libreta archivada', notaDevuelta: 'La nota volvió a {0}', libretaDevuelta: 'La libreta «{0}» volvió a tu lista',
   avisoNota: 'Esta nota está en el archivo.', avisoLibreta: 'Esta nota está en una libreta archivada.', todasArchivadas: 'Las notas de esta libreta están en el archivo',
   mosaico: 'Mis libretas', moFiltrar: 'Buscar una libreta', moPorNombre: 'Por nombre', moPorCantidad: 'Con más notas', moPorReciente: 'Más recientes', moSinNotas: 'Sin notas', moEditada: 'Editada el {0}', moUna: '1 libreta', moVarias: '{0} libretas',
@@ -75,7 +75,7 @@ const es = {
   cReceta: '## Ingredientes\n\n| Ingrediente | Cantidad |\n| --- | --- |\n|  |  |\n\n## Preparación\n\n1. \n', cDiario: '## Hoy\n\n- [ ] \n\n## Notas\n\n',
 };
 const en = {
-  archivo: 'Archive', archivoVacio: 'Things you archive show up here', archivarNota: 'Archive note', archivarLibreta: 'Archive notebook', sacar: 'Unarchive', sacarLibreta: 'Unarchive notebook', marcaArchivada: 'Archived',
+  archivo: 'Archive', archivoVacio: 'Things you archive show up here', arPista: 'Put away a note with the box icon, or a whole notebook from its menu. Nothing is deleted, and search still finds it.', arBuscar: 'Search the archive', arSacar: 'Unarchive', archivarNota: 'Archive note', archivarLibreta: 'Archive notebook', sacar: 'Unarchive', sacarLibreta: 'Unarchive notebook', marcaArchivada: 'Archived',
   notaArchivada: 'Note archived', libretaArchivada: 'Notebook archived', notaDevuelta: 'The note is back in {0}', libretaDevuelta: 'The notebook “{0}” is back in your list',
   avisoNota: 'This note is archived.', avisoLibreta: 'This note is in an archived notebook.', todasArchivadas: 'This notebook’s notes are in the archive',
   'La libreta tiene notas en el archivo. Muévelas o bórralas primero': 'The notebook has archived notes. Move or delete them first',

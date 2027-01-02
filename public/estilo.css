@@ -326,7 +326,7 @@ dialog[open] { animation: crece .22s cubic-bezier(.2, .7, .2, 1); } #menu-flotan
 .electron :is(.cabecera, #lista > header, #calendario > header) { -webkit-app-region: drag; }
 .electron :is(.cabecera, #lista > header, #calendario > header) :is(button, select, .busqueda) { -webkit-app-region: no-drag; }
 .electron.win32 .cabecera { padding-right: max(20px, var(--derecha)); }
-.electron.win32 #calendario { padding-top: 0; } .electron.win32 :is(#calendario, #analisis, #mosaico) > header { padding-top: 52px; }
+.electron.win32 #calendario { padding-top: 0; } .electron.win32 :is(#calendario, #analisis, #mosaico, #armario) > header { padding-top: 52px; }
 /* La portada entera sirve para mover la ventana, menos lo que se pulsa. */
 .electron #vacio { -webkit-app-region: drag; } .electron #vacio :is(button, #buho-grande) { -webkit-app-region: no-drag; }
 .electron.darwin #lateral { padding-top: 44px; }
@@ -517,10 +517,10 @@ label.fila { cursor: pointer; }
 }
 
 /* Mosaico: cada libreta es un cuaderno que se entreabre al pasar */
-#mosaico { padding: 26px 34px 60px; } #mosaico > header { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-#mosaico h1 { font-size: 30px; font-weight: 750; } #mosaico > header p { margin: 2px 0 0; color: var(--suave); }
-.electron #mosaico > header { -webkit-app-region: drag; } .electron #mosaico > header button { -webkit-app-region: no-drag; } .electron.win32 #mosaico { padding-top: 0; }
-#mosaico:not([hidden]) ~ #buho-chico { display: none; }
+:is(#mosaico, #armario) { padding: 26px 34px 60px; } :is(#mosaico, #armario) > header { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+:is(#mosaico, #armario) h1 { font-size: 30px; font-weight: 750; } :is(#mosaico, #armario) > header p { margin: 2px 0 0; color: var(--suave); }
+.electron :is(#mosaico, #armario) > header { -webkit-app-region: drag; } .electron :is(#mosaico, #armario) > header button { -webkit-app-region: no-drag; } .electron.win32 :is(#mosaico, #armario) { padding-top: 0; }
+:is(#mosaico, #armario):not([hidden]) ~ #buho-chico { display: none; }
 .mo-barra { display: flex; gap: 10px; margin: 18px 0 22px; } .mo-barra .busqueda { flex: 1; max-width: 420px; } .mo-barra select { padding: 8px 10px; background: var(--panel); }
 #mo-mesa { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; }
 .mo-libreta { position: relative; min-height: 212px; perspective: 900px; }
@@ -538,7 +538,7 @@ label.fila { cursor: pointer; }
 @media (min-width: 961px) {
   .en-mosaico { grid-template-columns: 276px 0 minmax(0, 1fr); } .en-mosaico.sin-lateral { grid-template-columns: var(--tira) 0 minmax(0, 1fr); } .en-mosaico #lista { visibility: hidden; border: 0; }
 }
-@media (max-width: 700px) { #mosaico { padding: 14px 12px 40px; } #mosaico h1 { font-size: 22px; } #mo-mesa { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .mo-abrir { padding-left: 26px; } .mo-abrir strong { font-size: 16px; font-stretch: 90%; } }
+@media (max-width: 700px) { :is(#mosaico, #armario) { padding: 14px 12px 40px; } :is(#mosaico, #armario) h1 { font-size: 22px; } #mo-mesa { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; } .mo-abrir { padding-left: 26px; } .mo-abrir strong { font-size: 16px; font-stretch: 90%; } }
 
 /* Tarjeta de sincronización: aparece sobre el búho, con una flecha que sube o baja */
 #aviso-nube { margin: 0; inset: auto 22px 122px auto; padding: 10px 14px 10px 10px; max-width: min(340px, calc(100vw - 32px)); border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--tinta); box-shadow: 0 12px 34px rgb(0 0 0 / .28); font-size: 14px; overflow: hidden; }
@@ -562,6 +562,38 @@ label.fila { cursor: pointer; }
 .guardada > .estirado::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
 .guardada > .estirado:focus-visible { outline: 0; } .guardada > .estirado:focus-visible::after { outline: 2px solid var(--acento); outline-offset: -2px; }
 .guardada > .estirado svg { flex: none; width: 17px; height: 17px; color: var(--matiz); }
-.guardada > .sacar { position: relative; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; }
+.guardada > .sacar { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; margin: 0; padding: 0; color: var(--suave); } .guardada > .sacar:hover { color: var(--acento); } .tarjeta.guardada { padding-right: 52px; }
 .guardada > .sacar svg { width: 15px; height: 15px; }
 #archivada { border-color: var(--linea); background: color-mix(in srgb, var(--alto) 45%, transparent); }
+:is(.ar-caja, .ar-carpeta) { --carton: color-mix(in oklab, var(--matiz, var(--acento)) 26%, var(--panel)); --borde: color-mix(in srgb, var(--matiz, var(--acento)) 45%, var(--linea)); position: relative; }
+#armario .mo-barra select { flex: none; } .mo-barra[hidden] { display: none; }
+.ar-seccion { margin-bottom: 34px; } .ar-seccion h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; font: 700 17px/1.3 var(--titulos); } .ar-seccion h2 svg { width: 19px; height: 19px; color: var(--suave); } .ar-seccion h2 small { color: var(--suave); font-size: 14px; font-weight: 500; }
+.ar-cajas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 30px 26px; padding-top: 22px; }
+.ar-carpetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 22px; padding-top: 6px; }
+.ar-abrir { display: flex; flex-direction: column; text-align: left; transform: none !important; }
+/* La caja: la tapa se levanta y asoman sus últimas notas */
+.ar-caja { height: 178px; padding: 26px 7px 0; }
+.ar-caja > .ar-abrir { position: relative; z-index: 1; width: 100%; height: 100%; padding: 26px 16px 50px; border: 1px solid var(--borde); border-radius: 3px 3px 12px 12px; background: linear-gradient(180deg, #0003, transparent 16px), linear-gradient(155deg, var(--carton), color-mix(in oklab, var(--carton) 55%, var(--panel))); }
+.ar-tapa { position: absolute; z-index: 2; inset: 6px 0 auto; height: 32px; border: 1px solid var(--borde); border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, color-mix(in oklab, var(--matiz, var(--acento)) 46%, var(--panel)), color-mix(in oklab, var(--matiz, var(--acento)) 32%, var(--panel))); box-shadow: 0 5px 9px #0003; transform-origin: 4% 100%; transition: transform .38s cubic-bezier(.2, .8, .2, 1.1); pointer-events: none; }
+.ar-tapa::after { content: ""; position: absolute; inset: 11px calc(50% - 21px); border-radius: 9px; background: color-mix(in srgb, var(--fondo) 65%, transparent); }
+.ar-hojas { position: absolute; inset: 34px 20px auto; display: block; height: 60px; pointer-events: none; }
+.ar-hojas span { position: absolute; inset: 0; padding: 5px 10px; border: 1px solid var(--linea); border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--tinta) 9%, var(--panel)); font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: transform .4s cubic-bezier(.2, .8, .2, 1.1); }
+.ar-hojas span:nth-last-child(2) { inset-inline: 5px; } .ar-hojas span:nth-last-child(3) { inset-inline: 10px; }
+.ar-caja:is(:hover, :focus-within) .ar-tapa { transform: translateY(-37px) rotate(-3deg); }
+.ar-caja:is(:hover, :focus-within) .ar-hojas span { transform: translateY(-32px); } .ar-caja:is(:hover, :focus-within) .ar-hojas span:nth-last-child(2) { transform: translateY(-36px); } .ar-caja:is(:hover, :focus-within) .ar-hojas span:nth-last-child(3) { transform: translateY(-40px); }
+.ar-rotulo { display: block; padding: 9px 12px; border: 1px solid var(--borde); border-left: 4px solid var(--matiz); border-radius: 6px; background: var(--panel); }
+.ar-rotulo strong, .ar-carpeta strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; font: 700 16px/1.3 var(--titulos); } .ar-rotulo small, .ar-carpeta small { color: var(--suave); font-size: 13px; }
+/* La carpeta: una pestaña con su libreta y una hoja que sube al pasar */
+.ar-carpeta { height: 176px; padding-top: 26px; }
+.ar-carpeta > .ar-abrir { position: relative; z-index: 1; gap: 6px; width: 100%; height: 100%; padding: 15px 16px 13px; border: 1px solid var(--borde); border-radius: 0 12px 12px 12px; background: linear-gradient(155deg, color-mix(in oklab, var(--carton) 70%, var(--panel)), var(--panel) 85%); }
+.ar-lengueta { position: absolute; left: -1px; bottom: 100%; display: flex; align-items: center; gap: 6px; max-width: 68%; height: 26px; padding: 0 13px 0 10px; border: 1px solid var(--borde); border-bottom: 0; border-radius: 9px 9px 0 0; background: color-mix(in oklab, var(--carton) 80%, var(--panel)); font-size: 12.5px; } .ar-lengueta svg { flex: none; width: 14px; height: 14px; color: var(--matiz); } .ar-lengueta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-hoja { position: absolute; inset: 20px 12px 30px 30%; border: 1px solid var(--linea); border-radius: 7px; background: repeating-linear-gradient(transparent 0 6px, var(--linea) 6px 7px) 0 5px, color-mix(in srgb, var(--tinta) 9%, var(--panel)); transition: transform .35s cubic-bezier(.2, .8, .2, 1.1); }
+.ar-carpeta:is(:hover, :focus-within) .ar-hoja { transform: translateY(-13px) rotate(1.2deg); }
+.ar-extracto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--suave); font-size: 14px; line-height: 1.4; } .ar-extracto svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.ar-carpeta small { margin-top: auto; }
+.ar-sacar { position: absolute; z-index: 2; right: 10px; bottom: 9px; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 11px; border-color: transparent; background: transparent; color: color-mix(in srgb, var(--tinta) 80%, transparent); font-size: 13.5px; } .ar-sacar svg { width: 17px; height: 17px; }
+.ar-caja > .ar-sacar { right: 16px; } :is(.ar-caja, .ar-carpeta):is(:hover, :focus-within) .ar-sacar { border-color: var(--borde); background: var(--panel); color: var(--tinta); } .ar-sacar:hover { color: var(--acento) !important; }
+/* Vacío: el búho asomado en una caja abierta */
+.ar-vacio { display: grid; justify-items: center; gap: 8px; padding: 110px 16px 40px; text-align: center; } .ar-vacio h2 { margin: 24px 0 0; font: 750 24px/1.25 var(--titulos); } .ar-vacio p { max-width: 46ch; margin: 0; color: var(--suave); line-height: 1.55; text-wrap: balance; }
+.ar-vacio .ar-caja { width: 250px; height: 150px; pointer-events: none; } .ar-vacio .ar-tapa { transform: translate(-46px, 58px) rotate(-68deg); z-index: 0; } .ar-vacio .ar-abrir { display: block; } .ar-vacio .buho { position: absolute; left: 47px; bottom: 76px; width: 156px; } [data-buho=no] .ar-vacio .buho { display: none; }
+#ar-mesa.entra :is(.ar-caja, .ar-carpeta, .ar-vacio > *) { animation: crece .4s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(var(--i, 0) * 22ms); }
